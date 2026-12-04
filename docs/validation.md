@@ -1,0 +1,114 @@
+# Validation in Laravel for Go
+
+The `ogmrule` package checks a submitted structured payment reference with a Laravel for Go validation
+rule.
+
+```go
+import (
+	"github.com/bowerbird-si/laravel-go-ogm/ogmrule"
+	"go.laravel.com/validation"
+	"go.laravel.com/validation/rule"
+)
+
+type PaymentForm struct {
+	Reference string `json:"reference"`
+}
+
+func (f *PaymentForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Reference, rule.Required, ogmrule.Structured()),
+	)
+}
+```
+
+Validate the request in a handler as usual:
+
+```go
+route.Post("/payments", func(r *web.Request) *web.Response {
+	form, err := r.Validate[PaymentForm]()
+	if err != nil {
+		return web.Fail(err)
+	}
+	return web.Text(ogm.MustParse(form.Reference).Digits())
+})
+```
+
+The rule has passed when `Validate` returns, so `MustParse` cannot panic here. A JSON client that
+sends `090933755493` gets a 422 with the rule's message:
+
+```json
+{"message":"The reference field must be a structured payment reference like +++123/4567/89002+++.","errors":{"reference":["The reference field must be a structured payment reference like +++123/4567/89002+++."]}}
+```
+
+This example runs in the package's tests (`ExampleRoute` in `ogmrule/example_test.go`).
+
+The rules need `go.laravel.com` v0.2.0. The `ogm` package itself does not import the framework.
+
+## The three rules
+
+| Rule | Accepts | Default message |
+| --- | --- | --- |
+| `ogmrule.Any()` | Every form `ogm.Parse` reads: `+++XXX/XXXX/XXXXX+++`, `***XXX/XXXX/XXXXX***`, `XXX/XXXX/XXXXX` or 12 digits, with outer whitespace | The :attribute field must be a valid structured payment reference (OGM). |
+| `ogmrule.Structured()` | `+++XXX/XXXX/XXXXX+++` or `***XXX/XXXX/XXXXX***`, exactly, like `ogm.ParseStructured` | The :attribute field must be a structured payment reference like +++123/4567/89002+++. |
+| `ogmrule.Digits()` | Exactly 12 ASCII digits, like `ogm.ParseDigits` | The :attribute field must be a 12-digit structured payment reference. |
+
+Each constructor returns an `ogmrule.Rule`, which implements `validation.Rule`. The zero `ogmrule.Rule`
+behaves like `Any`. Every rule also checks the check digits.
+
+Laravel's `TrimStrings` middleware trims the outer whitespace of a submitted string before the rules
+run. Through a request, `Digits` also accepts `" 090933755493 "` and `Structured` accepts a trailing
+newline. When you validate a struct in code with `validation.Validate`, nothing is trimmed first, and
+only `Any` accepts outer whitespace.
+
+A browser escapes the plus signs of a form field. A client that sends them raw leaves the slashes
+form, because an unescaped `+` in form data is read as a space: `Any` then accepts the field and the
+two strict rules reject it. Send `Digits()` when you build form data by hand.
+
+## Messages
+
+`Message` replaces a rule's message. `:attribute` still expands to the field's name, or its label when it has one:
+
+```go
+rule.Field(&f.Reference, ogmrule.Any().Message("Enter a valid :attribute.")).Label("payment reference")
+// Enter a valid payment reference.
+```
+
+The framework's `rule.Message` works too, and takes precedence over `Message`:
+
+```go
+rule.Field(&f.Reference, rule.Message(ogmrule.Any(), "Check the :attribute."))
+```
+
+## Optional fields
+
+Like the framework's own rules, an `ogmrule.Rule` skips a field that is missing, null or blank. Add
+`rule.Required` when the field must be sent. For an optional field, bind a `*string` or a
+`validation.Sometimes[string]`:
+
+```go
+type InvoiceFilter struct {
+	Reference *string `json:"reference"`
+}
+
+func (f *InvoiceFilter) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Reference, ogmrule.Any()))
+}
+```
+
+## Field types
+
+Bind the field as a `string`, a `*string`, a `validation.Sometimes[string]` or a named string type.
+
+Numbers, booleans, lists and maps fail every rule. A JSON number drops leading zeros: `090933755493`
+sent as a number arrives as `90933755493`. Clients must send the reference as a JSON string.
+
+A field typed `ogm.OGM` is parsed by the binder before the rules run, and the binder accepts all four
+forms. By then the form the client used is gone, so:
+
+- `Any` passes a typed field only when it holds a reference and the request sent it as text. A JSON
+  number fails.
+- `Structured` and `Digits` fail a typed field whatever it holds. Bind a `string` when the form matters,
+  then call `ogm.ParseStructured` or `ogm.ParseDigits` after validation.
+
+When you validate a struct in code, `rule.Required` alone passes a zero `ogm.OGM`; add `ogmrule.Any()` to
+reject it.

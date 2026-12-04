@@ -4,13 +4,7 @@
 [![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-ogm/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-ogm/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2055%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
-Go port of [`ruudvdd/ogm`](https://github.com/ruudvdd/ogm): generate, validate and format Belgian structured payment references (OGM/VCS) for Go and Laravel for Go. Community package, not affiliated with Laravel.
-
-A structured payment reference such as `+++090/9337/55493+++` has 12 digits: ten chosen by the payee and
-two check digits (the first ten modulo 97, written `97` when the remainder is 0). Belgian banks use it to
-match a transfer to an invoice.
-
-Its tests compare the output with fixtures that the PHP package generates.
+Go port of [`ruudvdd/ogm`](https://github.com/ruudvdd/ogm): generate, validate and format Belgian structured payment references (OGM/VCS) for Go and Laravel for Go. Community package, not affiliated with Laravel. A reference such as `+++090/9337/55493+++` has 12 digits: a base of ten and two check digits, the base modulo 97, written `97` when the remainder is 0. Belgian banks use it to match a transfer to an invoice. The `ogm` package parses, generates and formats references with the standard library only; `ogmrule` adds validation rules for Laravel for Go. The tests compare the output with fixtures that the PHP package generates.
 
 **Status:** pre-release. Install from the main branch.
 
@@ -50,11 +44,24 @@ func Example() {
 
 The same code is in [`example_test.go`](example_test.go); CI compiles and runs it.
 
-To generate a reference for a new invoice with a prefix of your choice:
+To give a new invoice a reference that starts with digits of your choice, and check one a customer typed:
 
 ```go
-ref, err := ogm.GenerateWithPrefix("2026") // +++202/xxxx/xxxxx+++
+generated, err := ogm.GenerateWithPrefix("2026") // +++202/6xxx/xxxxx+++, the rest random
+parsed, err := ogm.Parse(" 090/9337/55493 ")      // any of the four forms, outer whitespace trimmed
 ```
+
+In a Laravel for Go app, check a submitted field with a rule:
+
+```go
+func (f *PaymentForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Reference, rule.Required, ogmrule.Structured()),
+	)
+}
+```
+
+See [Validation in Laravel for Go](docs/validation.md) for the three rules and the field types they accept.
 
 ## PHP parity
 
@@ -70,27 +77,53 @@ Every ability is listed in [`parity.toml`](parity.toml), with the tests that cov
 
 ## Differences from PHP
 
-- `Validator::isValid` rejects `***XXX/XXXX/XXXXX***`, although the PHP README documents that form. Go accepts it.
-- `Validator::isValid` accepts one trailing newline (its regular expression ends in `$`). Go rejects it.
-- `Validator::digitsAreValid` casts to `int`, so strings such as `abcdefghij97` and `00000000011x` pass. Go requires 12 ASCII digits.
-- `Generator::generate` accepts any prefix of at most 10 characters and does arithmetic on it: `123456789x` gives `123456789x39` and `-5` gives `-533713205-96`. Go returns `ErrInvalidPrefix` for a prefix with anything but ASCII digits, before it checks the length.
-- The prefix is a `string` in Go, so an integer prefix is written as `"1234"` and keeps its leading zeros. PHP takes a string or an int.
-- The `bin/ogm` command-line tool is not ported. Go programs call `ogm.Generate`, `ogm.GenerateWithPrefix` and the predicates directly.
+Each difference is a `diverged` row in [`parity.toml`](parity.toml), and the conformance tests compare
+Go's answer with PHP's for every case. The reasons are in
+[`design/decisions/0001-stricter-than-php.md`](design/decisions/0001-stricter-than-php.md).
+
+- **Asterisks.** PHP's `Validator::isValid` rejects `***090/9337/55493***`, although the PHP README
+  lists that form. Go's `ValidStructured` and `ParseStructured` accept it.
+  Reported upstream: [ruudvdd/ogm#1](https://github.com/ruudvdd/ogm/issues/1).
+- **Trailing newline.** PHP's `Validator::isValid` accepts `"+++090/9337/55493+++\n"`, because its
+  regular expression ends in `$`. Go's `ValidStructured` rejects it. (`Parse` trims outer whitespace on
+  purpose; the strict functions don't.) Reported upstream:
+  [ruudvdd/ogm#2](https://github.com/ruudvdd/ogm/issues/2).
+- **Non-digits in the 12 digits.** PHP's `Validator::digitsAreValid` casts the text to an integer, so
+  `abcdefghij97`, `00000000011x` and `0x1234567997` pass. Go's `ValidDigits` requires exactly 12 ASCII
+  digits. Reported upstream: [ruudvdd/ogm#3](https://github.com/ruudvdd/ogm/issues/3).
+- **Non-digits in the prefix.** PHP's `Generator::generate` checks only the prefix's length, then does
+  arithmetic on it: the prefix `123456789x` gives `123456789x39`, and `-5` gives `-533713205-96`. Go's
+  `GenerateWithPrefix` returns `ErrInvalidPrefix` for a prefix with any byte other than an ASCII digit.
+  It checks that before the length, so an 11-character prefix with a letter in it is `ErrInvalidPrefix`,
+  not `ErrPrefixTooLong`. Reported upstream: [ruudvdd/ogm#4](https://github.com/ruudvdd/ogm/issues/4).
+- **The prefix is a string.** PHP takes a string or an integer. Go takes a `string`, so an integer prefix
+  is written `"1234"`, and a prefix such as `"0012"` keeps its leading zeros. Another type doesn't
+  compile.
+- **No command-line tool.** `bin/ogm generate` and `bin/ogm validate` are not ported. Call
+  `ogm.Generate`, `ogm.GenerateWithPrefix` and the `Valid` functions from your own program.
 
 ## Installation and configuration
 
-See the [guide](docs/index.md). There is nothing to configure.
+```sh
+go get github.com/bowerbird-si/laravel-go-ogm@main
+```
+
+There is nothing to configure. Import `github.com/bowerbird-si/laravel-go-ogm` for the `ogm` package,
+which uses the standard library only, and `github.com/bowerbird-si/laravel-go-ogm/ogmrule` for the
+validation rules. The [guide](docs/index.md) covers
+[getting started](docs/getting-started.md), [validation](docs/validation.md) and
+[migrating from PHP](docs/migrating-from-php.md).
 
 ## Compatibility
 
 <!-- kit:compatibility -->
 | Module | Framework | Go |
 | --- | --- | --- |
-| `github.com/bowerbird-si/laravel-go-ogm` | none | 1.27 |
+| `github.com/bowerbird-si/laravel-go-ogm` | `go.laravel.com` v0.2.0 | 1.27 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-15 tests · 55 PHP fixtures (counted by `kit readme`)
+24 tests · 55 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 ## Contributing
@@ -103,6 +136,8 @@ Based on [ruudvdd/ogm](https://github.com/ruudvdd/ogm) (MIT). Its licence notice
 
 ## Status and licence
 
-Maintenance status is active. The package is available from the main branch under the [MIT licence](LICENSE).
+Pre-release: install it from the main branch with
+`go get github.com/bowerbird-si/laravel-go-ogm@main`. Maintenance status is active. MIT licence, see
+[LICENSE](LICENSE).
 
 Community package, not affiliated with Laravel.

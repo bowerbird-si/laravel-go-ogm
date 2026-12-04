@@ -1,0 +1,71 @@
+tagline = "Belgian structured payment references (OGM/VCS) for Go and Laravel for Go, ported from ruudvdd/ogm"
+lead = "The ogm package generates, parses, checks and formats references such as +++090/9337/55493+++ using the standard library only. A Laravel for Go rule checks a submitted reference in any of the four common forms, or in one exact form. Tested against fixtures the PHP package generates, and every difference from PHP is listed with its reason."
+install = "go get github.com/bowerbird-si/laravel-go-ogm@main"
+
+[[feature]]
+title = "One value type"
+text = "An `ogm.OGM` always holds a valid reference, and prints it as `+++…+++`, `***…***`, slashes only or 12 digits."
+
+[[feature]]
+title = "Parse every common form"
+text = "`Parse` reads all four forms and trims outer whitespace. `ParseStructured` and `ParseDigits` accept one exact form."
+
+[[feature]]
+title = "Errors that say why"
+text = "`ErrSyntax` for a wrong shape, `ErrChecksum` for wrong check digits. Messages never contain the input."
+
+[[feature]]
+title = "Random references"
+text = "`Generate` and `GenerateWithPrefix` take their digits from `crypto/rand`; `FromBase` derives a reference from ten digits you choose."
+
+[[feature]]
+title = "JSON and SQL"
+text = "JSON carries the `+++090/9337/55493+++` form and reads any form back. A database column stores the 12 digits, and the zero value is `NULL`."
+
+[[feature]]
+title = "Laravel for Go rules"
+text = "`ogmrule.Any`, `Structured` and `Digits` check a form field, with Laravel-style messages you can replace."
+
+[[feature]]
+title = "Stricter than PHP, and specific about it"
+text = "The README lists every place Go answers differently from PHP, with the reason; four are reported upstream."
+
+[[example]]
+title = "Build, format and check"
+lang = "go"
+code = '''
+ref, err := ogm.FromBase("0909337554")
+if err != nil {
+	log.Fatal(err)
+}
+fmt.Println(ref.String())                                // +++090/9337/55493+++
+fmt.Println(ref.Digits())                                // 090933755493
+fmt.Println(ogm.ValidStructured("+++090/9337/55493+++")) // true
+'''
+
+[[example]]
+title = "Generate with a prefix"
+text = "The prefix must be ASCII digits, at most ten. Store references under a unique index."
+lang = "go"
+code = '''
+ref, err := ogm.GenerateWithPrefix("2026") // +++202/6xxx/xxxxx+++
+if errors.Is(err, ogm.ErrInvalidPrefix) {
+	// the prefix holds something other than ASCII digits
+}
+'''
+
+[[example]]
+title = "Check a form field"
+text = "Bind the field as a string, so the rule sees the form the client sent."
+lang = "go"
+code = '''
+type PaymentForm struct {
+	Reference string `json:"reference"`
+}
+
+func (f *PaymentForm) Rules() validation.Rules {
+	return validation.For(f,
+		rule.Field(&f.Reference, rule.Required, ogmrule.Structured()),
+	)
+}
+'''
