@@ -1,0 +1,75 @@
+{
+    "_readme": [
+        "This file locks the dependencies of your project to a known state",
+        "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
+        "This file is @generated automatically"
+    ],
+    "content-hash": "ccf4a7bf33076c24d7480702b6f08efd",
+    "packages": [
+        {
+            "name": "ruudvdd/ogm",
+            "version": "0.2.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/ruudvdd/ogm.git",
+                "reference": "70ad9dde124ff51b314fe487ecaad37e061018ef"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/ruudvdd/ogm/zipball/70ad9dde124ff51b314fe487ecaad37e061018ef",
+                "reference": "70ad9dde124ff51b314fe487ecaad37e061018ef",
+                "shasum": ""
+            },
+            "require": {
+                "php": ">=5.6"
+            },
+            "require-dev": {
+                "phpro/grumphp": "^0.11.6",
+                "phpunit/phpunit": "^5.7",
+                "squizlabs/php_codesniffer": "^3.0"
+            },
+            "type": "library",
+            "autoload": {
+                "psr-4": {
+                    "Ruudvdd\\OGM\\": "src/OGM"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "MIT"
+            ],
+            "authors": [
+                {
+                    "name": "Ruud Van den Dungen",
+                    "email": "ruudvandendungen@gmail.com"
+                }
+            ],
+            "description": "Package to validate and generate Belgian OGMs",
+            "keywords": [
+                "Bank",
+                "Belgium",
+                "België",
+                "Gestructureerd",
+                "Mededeling",
+                "Overschrijving",
+                "ogm"
+            ],
+            "support": {
+                "issues": "https://github.com/ruudvdd/ogm/issues",
+                "source": "https://github.com/ruudvdd/ogm/tree/master"
+            },
+            "time": "2017-06-18T10:51:32+00:00"
+        }
+    ],
+    "packages-dev": [],
+    "aliases": [],
+    "minimum-stability": "stable",
+    "stability-flags": {},
+    "prefer-stable": false,
+    "prefer-lowest": false,
+    "platform": {
+        "php": "^8.4"
+    },
+    "platform-dev": {},
+    "plugin-api-version": "2.6.0"
+}

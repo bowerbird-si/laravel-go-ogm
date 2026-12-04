@@ -1,0 +1,210 @@
+{
+    "generated_by": {
+        "generator": "conformance/php/generate.php",
+        "php": "8.4.27",
+        "packages": {
+            "ruudvdd/ogm": "0.2.0"
+        }
+    },
+    "group": "validate",
+    "cases": [
+        {
+            "id": "structured-valid-plus",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "structured-valid-plus-alt",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "structured-valid-leading-zero",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "structured-valid-remainder-zero-all-zeros",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "structured-valid-remainder-zero-97",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "structured-valid-checksum-01",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "structured-valid-max-base",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "structured-valid-asterisks-php-bug",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "structured-invalid-mixed-plus-asterisk",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "structured-invalid-mixed-asterisk-plus",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "structured-invalid-checksum",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "structured-trailing-lf-php-quirk",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "structured-invalid-group-lengths",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "structured-invalid-non-digits",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "structured-invalid-unicode-digits",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "structured-invalid-empty",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "digits-valid",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "digits-valid-alt",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "digits-valid-leading-zero",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "digits-valid-remainder-zero-all-zeros",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "digits-valid-remainder-zero-97",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "digits-valid-checksum-01",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "digits-valid-max-base",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "digits-invalid-checksum",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "digits-invalid-too-long",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "digits-invalid-too-short",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "digits-invalid-empty",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "digits-coercion-alpha-php-bug",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "digits-coercion-trailing-x-php-bug",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "digits-invalid-unicode-digits",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "structured-trailing-crlf-php-quirk",
+            "out": {
+                "valid": false
+            }
+        },
+        {
+            "id": "digits-coercion-hex-php-bug",
+            "out": {
+                "valid": true
+            }
+        },
+        {
+            "id": "digits-coercion-spaces-php-bug",
+            "out": {
+                "valid": true
+            }
+        }
+    ]
+}

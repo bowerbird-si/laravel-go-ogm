@@ -1,13 +1,13 @@
 laravel-go-ogm
 Copyright (c) 2026 Bowerbird SI. MIT License (see LICENSE).
 
-This software reproduces the behaviour of, and may include code ported from, the following project.
-Its licence notice follows.
+This software reproduces the behaviour of, and includes code translated from, the following project.
+That code remains under the project's licence, whose notice follows.
 
 --------------------------------------------------------------------------------
 ruudvdd/ogm 0.2.0
 https://github.com/ruudvdd/ogm
-MIT License
+Licence: MIT
 
 Copyright (c) 2017 
 

@@ -5,85 +5,124 @@ schema = 1
 [upstream]
 package = "ruudvdd/ogm"
 version = "0.2.0"
-commit = "70ad9dde124ff51b314fe487ecaad37e061018ef"     # the full commit SHA of that release
+commit = "70ad9dde124ff51b314fe487ecaad37e061018ef"
 license = "MIT"
 url = "https://github.com/ruudvdd/ogm"
 
-[environment]
-# The normative PHP environment, pinned by digest. Fixtures generated elsewhere are not committed.
-image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65fbb475cc0d2f75240e49a20584712bbe155b033814"
-php = "8.4"
-
-[environment.packages]
-"ruudvdd/ogm" = "0.2.0"
-
-[regenerate]
-setup = "install-php-extensions @composer >/dev/null"
-command = "conformance/generate.sh"
-outputs = ["conformance/fixtures"]
-
+# The fixtures come from their owner, another port of the same package. `scripts/kit parity sync`
+# copies them into `path` and copies the owner's count here; the owner's ability ids are shared.
 [fixtures]
-count = 0
-source = "self"
+count = 55
+source = "github.com/bowerbird-si/laravel-rust-ogm@94dc2c9377ba8588f2e955941b65f3c6f0bca31c:conformance"
+path = "testdata/conformance"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-04
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
 [[ability]]
 id = "ogm.generate.plain"
 upstream = "Generator::generate(false)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "conformance_test.go::TestConformanceGenerate",
+  "ogm_test.go::TestGenerateAndPrefix",
+  "testdata/conformance/cases/generate.json#generate-plain-10-digits",
+  "testdata/conformance/cases/generate.json#generate-plain-no-prefix",
+]
 
 [[ability]]
 id = "ogm.generate.formatted"
 upstream = "Generator::generate(true)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "conformance_test.go::TestConformanceGenerate",
+  "ogm_test.go::TestFormattingAndZeroValue",
+  "testdata/conformance/cases/generate.json#generate-formatted-10-digits",
+  "testdata/conformance/cases/generate.json#generate-formatted-no-prefix",
+]
 
 [[ability]]
 id = "ogm.generate.prefix"
 upstream = "Generator::generate($formatted, $prefix)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "conformance_test.go::TestConformanceGenerate",
+  "ogm_test.go::TestGenerateAndPrefix",
+  "testdata/conformance/cases/generate.json#generate-plain-short-leading-zero-prefix",
+  "testdata/conformance/cases/generate.json#generate-formatted-short-leading-zero-prefix",
+]
 
 [[ability]]
 id = "ogm.generate.prefix_too_long"
-upstream = "TooMuchDigits exception (> 10 digits)"
-status = "planned"
+upstream = "Ruudvdd\\OGM\\Exception\\TooMuchDigits"
+status = "covered"
 core = true
+tests = [
+  "conformance_test.go::TestConformanceGenerate",
+  "ogm_test.go::TestGenerateAndPrefix",
+  "testdata/conformance/cases/generate.json#generate-error-too-many-digits",
+]
 
 [[ability]]
 id = "ogm.generate.prefix_type"
-upstream = "Generator::guardInputType (InvalidArgumentException)"
-status = "planned"
+upstream = "Generator::guardInputType (non-string/int/null or non-digit prefix)"
+status = "diverged"
 core = true
+reason = "Go's string parameter enforces text input at compile time, and non-ASCII-digit prefixes return ErrInvalidPrefix (checked before ErrPrefixTooLong) instead of PHP's % coercion warnings or TypeError."
+tests = [
+  "conformance_test.go::TestConformanceGenerate",
+  "ogm_test.go::TestGenerateAndPrefix",
+  "testdata/conformance/cases/generate.json#generate-prefix-trailing-non-digit-php-quirk",
+  "testdata/conformance/cases/generate.json#generate-prefix-leading-non-digit-php-quirk",
+  "testdata/conformance/cases/generate.json#generate-error-too-long-non-digit-prefix",
+  "testdata/conformance/cases/generate.json#generate-prefix-spaces-php-quirk",
+  "testdata/conformance/cases/generate.json#generate-prefix-negative-int-php-quirk",
+  "testdata/conformance/cases/generate.json#generate-error-wrong-type-array",
+]
 
 [[ability]]
 id = "ogm.validate.structured"
 upstream = "Validator::isValid($ogm)"
-status = "planned"
+status = "diverged"
 core = true
+reason = "Accepts both +++XXX/XXXX/XXXXX+++ and ***XXX/XXXX/XXXXX*** (fixing PHP's str_replace bug that rejects ***...***), and rejects trailing newlines in strict mode."
+tests = [
+  "conformance_test.go::TestConformanceValidate",
+  "ogm_test.go::TestParseStructured",
+  "testdata/conformance/cases/validate.json#structured-valid-asterisks-php-bug",
+  "testdata/conformance/cases/validate.json#structured-trailing-lf-php-quirk",
+  "testdata/conformance/cases/validate.json#structured-invalid-mixed-plus-asterisk",
+  "testdata/conformance/cases/validate.json#structured-valid-max-base",
+]
 
 [[ability]]
 id = "ogm.validate.digits"
 upstream = "Validator::digitsAreValid($number)"
-status = "planned"
+status = "diverged"
 core = true
+reason = "Strictly requires 12 ASCII digits, fixing PHP's (int) cast coercion that accepts non-digit strings like abcdefghij97."
+tests = [
+  "conformance_test.go::TestConformanceValidate",
+  "ogm_test.go::TestParseDigits",
+  "testdata/conformance/cases/validate.json#digits-coercion-alpha-php-bug",
+  "testdata/conformance/cases/validate.json#digits-coercion-trailing-x-php-bug",
+  "testdata/conformance/cases/validate.json#digits-coercion-hex-php-bug",
+  "testdata/conformance/cases/validate.json#digits-coercion-spaces-php-bug",
+  "testdata/conformance/cases/validate.json#digits-valid-max-base",
+]
 
 [[ability]]
 id = "ogm.cli.generate"
 upstream = "bin/ogm generate [-c] [PREFIX]"
-status = "planned"
-core = false
+status = "diverged"
+reason = "Library module for Go and Laravel for Go; no standalone CLI binary is shipped."
 
 [[ability]]
 id = "ogm.cli.validate"
 upstream = "bin/ogm validate [-c] OGM"
-status = "planned"
-core = false
+status = "diverged"
+reason = "Library module for Go and Laravel for Go; no standalone CLI binary is shipped."

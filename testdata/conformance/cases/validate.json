@@ -1,0 +1,170 @@
+{
+  "cases": [
+    {
+      "id": "structured-valid-plus",
+      "fn": "isValid",
+      "input": "+++090/9337/55493+++"
+    },
+    {
+      "id": "structured-valid-plus-alt",
+      "fn": "isValid",
+      "input": "+++623/5790/50505+++"
+    },
+    {
+      "id": "structured-valid-leading-zero",
+      "fn": "isValid",
+      "input": "+++045/5372/71911+++"
+    },
+    {
+      "id": "structured-valid-remainder-zero-all-zeros",
+      "fn": "isValid",
+      "input": "+++000/0000/00097+++"
+    },
+    {
+      "id": "structured-valid-remainder-zero-97",
+      "fn": "isValid",
+      "input": "+++000/0000/09797+++"
+    },
+    {
+      "id": "structured-valid-checksum-01",
+      "fn": "isValid",
+      "input": "+++000/0000/00101+++"
+    },
+    {
+      "id": "structured-valid-max-base",
+      "fn": "isValid",
+      "input": "+++999/9999/99948+++"
+    },
+    {
+      "id": "structured-valid-asterisks-php-bug",
+      "fn": "isValid",
+      "input": "***090/9337/55493***"
+    },
+    {
+      "id": "structured-invalid-mixed-plus-asterisk",
+      "fn": "isValid",
+      "input": "+++623/5790/50505***"
+    },
+    {
+      "id": "structured-invalid-mixed-asterisk-plus",
+      "fn": "isValid",
+      "input": "***623/5790/50505+++"
+    },
+    {
+      "id": "structured-invalid-checksum",
+      "fn": "isValid",
+      "input": "+++623/5790/50506+++"
+    },
+    {
+      "id": "structured-trailing-lf-php-quirk",
+      "fn": "isValid",
+      "input": "+++090/9337/55493+++\n"
+    },
+    {
+      "id": "structured-invalid-group-lengths",
+      "fn": "isValid",
+      "input": "+++0909/337/55493+++"
+    },
+    {
+      "id": "structured-invalid-non-digits",
+      "fn": "isValid",
+      "input": "+++abc/defg/hij97+++"
+    },
+    {
+      "id": "structured-invalid-unicode-digits",
+      "fn": "isValid",
+      "input": "+++٠٩٠/٩٣٣٧/٥٥٤٩٣+++"
+    },
+    {
+      "id": "structured-invalid-empty",
+      "fn": "isValid",
+      "input": ""
+    },
+    {
+      "id": "digits-valid",
+      "fn": "digitsAreValid",
+      "input": "090933755493"
+    },
+    {
+      "id": "digits-valid-alt",
+      "fn": "digitsAreValid",
+      "input": "623579050505"
+    },
+    {
+      "id": "digits-valid-leading-zero",
+      "fn": "digitsAreValid",
+      "input": "045537271911"
+    },
+    {
+      "id": "digits-valid-remainder-zero-all-zeros",
+      "fn": "digitsAreValid",
+      "input": "000000000097"
+    },
+    {
+      "id": "digits-valid-remainder-zero-97",
+      "fn": "digitsAreValid",
+      "input": "000000009797"
+    },
+    {
+      "id": "digits-valid-checksum-01",
+      "fn": "digitsAreValid",
+      "input": "000000000101"
+    },
+    {
+      "id": "digits-valid-max-base",
+      "fn": "digitsAreValid",
+      "input": "999999999948"
+    },
+    {
+      "id": "digits-invalid-checksum",
+      "fn": "digitsAreValid",
+      "input": "623579050506"
+    },
+    {
+      "id": "digits-invalid-too-long",
+      "fn": "digitsAreValid",
+      "input": "1623579050554"
+    },
+    {
+      "id": "digits-invalid-too-short",
+      "fn": "digitsAreValid",
+      "input": "09093375549"
+    },
+    {
+      "id": "digits-invalid-empty",
+      "fn": "digitsAreValid",
+      "input": ""
+    },
+    {
+      "id": "digits-coercion-alpha-php-bug",
+      "fn": "digitsAreValid",
+      "input": "abcdefghij97"
+    },
+    {
+      "id": "digits-coercion-trailing-x-php-bug",
+      "fn": "digitsAreValid",
+      "input": "00000000011x"
+    },
+    {
+      "id": "digits-invalid-unicode-digits",
+      "fn": "digitsAreValid",
+      "input": "٠٩٠٩٣٣٧٥٥٤٩٣"
+    }
+    ,
+    {
+      "id": "structured-trailing-crlf-php-quirk",
+      "fn": "isValid",
+      "input": "+++090/9337/55493+++\r\n"
+    },
+    {
+      "id": "digits-coercion-hex-php-bug",
+      "fn": "digitsAreValid",
+      "input": "0x1234567997"
+    },
+    {
+      "id": "digits-coercion-spaces-php-bug",
+      "fn": "digitsAreValid",
+      "input": "         1 1"
+    }
+  ]
+}

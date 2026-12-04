@@ -8,4 +8,10 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ### Added
 
+- `ogm.OGM`, a validated Belgian structured payment reference, built with `Parse`, `ParseStructured`,
+  `ParseDigits` and `FromBase`, or generated with `Generate` and `GenerateWithPrefix`.
+- Formatting as `+++XXX/XXXX/XXXXX+++`, `***XXX/XXXX/XXXXX***`, `XXX/XXXX/XXXXX` and 12 digits.
+- JSON and form encoding, and `database/sql` storage as 12 digits.
+- The PHP parity fixtures, shared with `laravel-rust-ogm`.
+- Design decisions in `design/decisions/`.
 - The package scaffold.

@@ -1,0 +1,152 @@
+{
+    "generated_by": {
+        "generator": "conformance/php/generate.php",
+        "php": "8.4.27",
+        "packages": {
+            "ruudvdd/ogm": "0.2.0"
+        }
+    },
+    "group": "generate",
+    "cases": [
+        {
+            "id": "generate-plain-10-digits",
+            "out": {
+                "value": "090933755493"
+            }
+        },
+        {
+            "id": "generate-formatted-10-digits",
+            "out": {
+                "value": "+++090/9337/55493+++"
+            }
+        },
+        {
+            "id": "generate-plain-remainder-zero",
+            "out": {
+                "value": "000000000097"
+            }
+        },
+        {
+            "id": "generate-formatted-remainder-zero",
+            "out": {
+                "value": "+++000/0000/00097+++"
+            }
+        },
+        {
+            "id": "generate-plain-checksum-01",
+            "out": {
+                "value": "000000000101"
+            }
+        },
+        {
+            "id": "generate-plain-max-base",
+            "out": {
+                "value": "999999999948"
+            }
+        },
+        {
+            "id": "generate-formatted-leading-zero",
+            "out": {
+                "value": "+++045/5372/71911+++"
+            }
+        },
+        {
+            "id": "generate-plain-no-prefix",
+            "out": {
+                "value": "276465040353"
+            }
+        },
+        {
+            "id": "generate-formatted-no-prefix",
+            "out": {
+                "value": "+++276/4650/40353+++"
+            }
+        },
+        {
+            "id": "generate-plain-empty-prefix",
+            "out": {
+                "value": "276465040353"
+            }
+        },
+        {
+            "id": "generate-formatted-empty-prefix",
+            "out": {
+                "value": "+++276/4650/40353+++"
+            }
+        },
+        {
+            "id": "generate-plain-short-leading-zero-prefix",
+            "out": {
+                "value": "001227646548"
+            }
+        },
+        {
+            "id": "generate-formatted-short-leading-zero-prefix",
+            "out": {
+                "value": "+++001/2276/46548+++"
+            }
+        },
+        {
+            "id": "generate-error-too-many-digits",
+            "out": {
+                "error": "Ruudvdd\\OGM\\Exception\\TooMuchDigits",
+                "message": "You can't provide more than 10 digits to generate an OGM"
+            }
+        },
+        {
+            "id": "generate-error-wrong-type-array",
+            "out": {
+                "error": "InvalidArgumentException",
+                "message": "Digits must be a string, int or null"
+            }
+        },
+        {
+            "id": "generate-prefix-trailing-non-digit-php-quirk",
+            "out": {
+                "value": "123456789x39",
+                "warnings": [
+                    "A non-numeric value encountered"
+                ]
+            }
+        },
+        {
+            "id": "generate-prefix-leading-non-digit-php-quirk",
+            "out": {
+                "error": "TypeError",
+                "message": "Unsupported operand types: string % int"
+            }
+        },
+        {
+            "id": "generate-error-too-long-non-digit-prefix",
+            "out": {
+                "error": "Ruudvdd\\OGM\\Exception\\TooMuchDigits",
+                "message": "You can't provide more than 10 digits to generate an OGM"
+            }
+        },
+        {
+            "id": "generate-prefix-spaces-php-quirk",
+            "out": {
+                "value": " 12345678939"
+            }
+        },
+        {
+            "id": "generate-prefix-negative-int-php-quirk",
+            "out": {
+                "value": "-123456789-39"
+            }
+        },
+        {
+            "id": "generate-error-too-long-negative-int",
+            "out": {
+                "error": "Ruudvdd\\OGM\\Exception\\TooMuchDigits",
+                "message": "You can't provide more than 10 digits to generate an OGM"
+            }
+        },
+        {
+            "id": "generate-plain-positive-int-prefix",
+            "out": {
+                "value": "202627646509"
+            }
+        }
+    ]
+}

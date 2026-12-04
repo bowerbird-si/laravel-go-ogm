@@ -1,6 +1,6 @@
 {
-    "name": "bowerbird-si/laravel-go-ogm-conformance",
-    "description": "The PHP oracle for laravel-go-ogm's conformance fixtures.",
+    "name": "bowerbird-si/laravel-rust-ogm-conformance",
+    "description": "The PHP oracle for laravel-rust-ogm's conformance fixtures.",
     "type": "project",
     "license": "MIT",
     "require": {
