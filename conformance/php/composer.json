@@ -1,0 +1,13 @@
+{
+    "name": "bowerbird-si/laravel-go-ogm-conformance",
+    "description": "The PHP oracle for laravel-go-ogm's conformance fixtures.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "ruudvdd/ogm": "0.2.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
