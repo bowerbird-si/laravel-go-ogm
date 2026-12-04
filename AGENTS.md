@@ -40,6 +40,7 @@ matching one before you start:
 | Path | What |
 | --- | --- |
 | `*.go` | The package `ogm`: parsing, generation and formatting, with no framework dependency |
+| `ogmrule/` | The Laravel for Go validation rules |
 | `docs/` | User documentation, published on oss.bowerbird.si |
 | `design/` | Specs, decisions, threat model |
 | `testdata/conformance/` | The shared PHP fixtures, copied from their owner |
