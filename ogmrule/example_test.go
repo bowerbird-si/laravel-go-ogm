@@ -2,6 +2,7 @@ package ogmrule_test
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -63,6 +64,10 @@ func ExampleRoute() {
 	}
 	defer app.Close()
 
+	type failure struct {
+		Message string              `json:"message"`
+		Errors  map[string][]string `json:"errors"`
+	}
 	for _, body := range []string{
 		`{"reference":"+++090/9337/55493+++"}`,
 		`{"reference":"090933755493"}`,
@@ -73,11 +78,19 @@ func ExampleRoute() {
 		request.Header.Set("Sec-Fetch-Site", "same-origin")
 		response := httptest.NewRecorder()
 		app.ServeHTTP(response, request)
-		fmt.Println(response.Code, response.Body.String())
+		if response.Code == http.StatusOK {
+			fmt.Println(response.Code, response.Body.String())
+			continue
+		}
+		var rejected failure
+		if err := json.Unmarshal(response.Body.Bytes(), &rejected); err != nil {
+			panic(err)
+		}
+		fmt.Println(response.Code, rejected.Message, rejected.Errors["reference"])
 	}
 	// Output:
 	// 200 090933755493
-	// 422 {"message":"The reference field must be a structured payment reference like +++123/4567/89002+++.","errors":{"reference":["The reference field must be a structured payment reference like +++123/4567/89002+++."]}}
+	// 422 The reference field must be a structured payment reference like +++123/4567/89002+++. [The reference field must be a structured payment reference like +++123/4567/89002+++.]
 }
 
 func ExampleRule_Message() {

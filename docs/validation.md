@@ -34,13 +34,14 @@ route.Post("/payments", func(r *web.Request) *web.Response {
 ```
 
 The rule has passed when `Validate` returns, so `MustParse` cannot panic here. A JSON client that
-sends `090933755493` gets a 422 with the rule's message:
+sends `090933755493` gets a 422. Its JSON has the message and, under `errors`, each field's messages
+(the order of the two keys is not fixed):
 
 ```json
 {"message":"The reference field must be a structured payment reference like +++123/4567/89002+++.","errors":{"reference":["The reference field must be a structured payment reference like +++123/4567/89002+++."]}}
 ```
 
-This example runs in the package's tests (`ExampleRoute` in `ogmrule/example_test.go`).
+`ExampleRoute` in `ogmrule/example_test.go` sends both requests and runs in the package's tests.
 
 The rules need `go.laravel.com` v0.2.0. The `ogm` package itself does not import the framework.
 
