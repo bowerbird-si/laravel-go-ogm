@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"strings"
 	"testing"
 
 	laravel "go.laravel.com"
@@ -174,6 +175,14 @@ func newTestApp(t *testing.T) *laraveltest.Client {
 				route.Post("/batch", func(r *web.Request) *web.Response { return ok[batchForm](r) })
 				route.Post("/typed-batch", func(r *web.Request) *web.Response { return ok[typedBatchForm](r) })
 				route.Post("/item", func(r *web.Request) *web.Response { return ok[itemForm](r) })
+				// Filters bound with QueryInto (TestQueryInto).
+				route.Get("/typed-filter", typedFilterResponse)
+				route.Get("/string-filter", func(r *web.Request) *web.Response { return stringFilterResponse(r, nil) })
+				route.Get("/default-string-filter", func(r *web.Request) *web.Response {
+					notAReference := "not-a-reference"
+					return stringFilterResponse(r, &notAReference)
+				})
+				route.Get("/sometimes-typed-filter", sometimesTypedFilterResponse)
 				// Types the binder reads from text, with a rule chosen per mode.
 				for name, check := range modes {
 					route.Post("/reading/"+name, func(r *web.Request) *web.Response { return checkTextForm[readingText](r, check) })
@@ -396,16 +405,20 @@ func checkTextForm[T any](r *web.Request, check ogmrule.Rule) *web.Response {
 // every rule fails them, whatever they hold.
 func TestTypesThatReadTextFail(t *testing.T) {
 	client := newTestApp(t)
+	messages := map[string]string{"any": anyMessage, "digits": digitsMessage, "structured": structuredMessage}
 	for _, dir := range []string{"reading", "normalizing", "number"} {
 		for _, name := range []string{"any", "digits", "structured"} {
-			for _, body := range []string{
-				`{"reference":123456789002}`,
-				`{"reference":"090933755493"}`,
-				`{"reference":"+++090/9337/55493+++"}`,
-			} {
-				client.PostBody("/api/"+dir+"/"+name, "application/json", []byte(body)).
+			for _, reference := range []string{`123456789002`, `"090933755493"`, `"+++090/9337/55493+++"`} {
+				// A json.Number field is filled from a string only: a number
+				// fails in the binder, with the binder's message. Every other
+				// value reaches the rule, which fails it with its own.
+				want := messages[name]
+				if dir == "number" && !strings.HasPrefix(reference, `"`) {
+					want = "The reference field must be a string."
+				}
+				client.PostBody("/api/"+dir+"/"+name, "application/json", []byte(`{"reference":`+reference+`}`)).
 					AssertStatus(422).
-					AssertInvalid("reference")
+					AssertInvalidMessage("reference", want)
 			}
 		}
 	}

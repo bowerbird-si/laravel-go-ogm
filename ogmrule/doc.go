@@ -12,12 +12,15 @@
 //		)
 //	}
 //
-// Bind the field as a string (or *string, or validation.Sometimes[string]). The
-// binder has already read a field typed ogm.OGM before a rule runs, and gives a
-// JSON number's digits to any type with UnmarshalText, so every rule fails a
-// typed field bound from request input, and always fails json.Number and a
-// named string type with UnmarshalText. These rules are not implicit: a value
-// that binds as blank is skipped, so add rule.Required to reject it.
+// Bind the field as a string (or *string, or validation.Sometimes[string]), in
+// a form and in a filter bound with QueryInto. The binder has already read a
+// field typed ogm.OGM before a rule runs, and gives a JSON number's digits to
+// any type with UnmarshalText, so every rule fails a typed field bound from
+// request input, and fails json.Number and a named string type with
+// UnmarshalText, when the rule runs. With QueryInto, Any fails a typed default
+// as soon as the query has a parameter, and Laravel then drops every
+// parameter. These rules are not implicit: a value that binds as blank is
+// skipped, so add rule.Required to reject it.
 //
 // Community package, not affiliated with Laravel.
 package ogmrule

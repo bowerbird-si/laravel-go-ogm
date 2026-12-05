@@ -83,9 +83,9 @@ rule.Field(&f.Reference, rule.Message(ogmrule.Any(), "Check the :attribute."))
 ## Optional fields
 
 Like most of the framework's own rules, an `ogmrule.Rule` is not implicit: it skips a field that is
-missing, null or bound blank. Add `rule.Required` when the field must be sent. An omitted
-`validation.Sometimes` field skips every rule, `rule.Required` included. For an optional field, bind a
-`*string` or a `validation.Sometimes[string]`:
+missing, null or bound blank. Add `rule.Required` when the field must be sent. In a request body
+(JSON or form data), an omitted `validation.Sometimes` field skips every rule, `rule.Required`
+included. For an optional field, bind a `*string` or a `validation.Sometimes[string]`:
 
 ```go
 type InvoiceFilter struct {
@@ -97,6 +97,16 @@ func (f *InvoiceFilter) Rules() validation.Rules {
 }
 ```
 
+A filter bound with `QueryInto` is different in two ways:
+
+- The rule checks a default that is not blank. A `*string` that starts at a reference passes `Any`;
+  one that starts at other text gives a 400.
+- When a submitted value fails, Laravel drops that query parameter and validates again with the
+  default, and the other parameters stay. With `?reference=not-a-reference&page=3`, `Reference` is
+  `nil` and `Page` is 3.
+
+An omitted `validation.Sometimes` field skips every rule there too.
+
 ## Field types
 
 Bind the field as a `string`, a `*string`, a `validation.Sometimes[string]` or a named string type without
@@ -106,20 +116,25 @@ Send the reference as a JSON string. A JSON number is not a string: `12345678900
 fails in the binder, before any rule runs, with "The reference field must be a string." A number with a
 leading zero, such as `090933755493`, is not valid JSON, and the request gets a 400.
 
-The binder gives the digits of a JSON number, as text, to every type that reads itself from text. So a
-rule cannot tell what the request sent for a field typed `ogm.OGM` or for a named string type with its
-own `UnmarshalText`: every rule fails both when it runs. A `json.Number` field is filled from a string
-only, so a number fails in the binder first; the rules fail it too.
+The binder gives the digits of a JSON number, as text, to any type with `UnmarshalText`. (It reads
+`time.Time` and dates itself.) So a rule cannot tell what the request sent for a field typed `ogm.OGM`
+or for a named string type with its own `UnmarshalText`: every rule fails both when it runs. A
+`json.Number` field is filled from a string only, so a number fails in the binder first, with "The
+reference field must be a string."; the rules fail the field too.
 
 - In a form, bind the reference as a `string`. After validation, `ogm.Parse` turns it into an `ogm.OGM`.
 - These rules are not implicit: Laravel skips them for a value that binds as blank. A type whose
   `UnmarshalText` reads a number into empty text leaves its bound text empty, so `ogm.Parse` rejects
   that text, and `rule.Required` rejects the field. What such a type keeps is its own affair: don't use
   a type with `UnmarshalText` for a reference in a form.
-- A rule judges what was bound from the request. A value the application set beforehand is not
-  submitted input: with `QueryInto`, a reference set before the query stays when the query is empty or
-  its value was rejected. The submitted value did not pass. `Structured` and `Digits` reject a typed
-  field always.
+- A rule judges the value it is given, not where that value came from. `Any` accepts a typed field
+  only when the request carries no input at all. So don't use a field typed `ogm.OGM` in a filter
+  bound with `QueryInto`: as soon as the query has a parameter, `Any` fails the typed default,
+  Laravel drops every parameter, and the handler gets the starting values with a 200
+  (`?reference=090/9337/55493&page=4` gives the default reference and page 1). Bind the reference as a
+  `*string`. An omitted `validation.Sometimes[ogm.OGM]` field skips every rule, so the other
+  parameters stay; a submitted reference is then rejected, and the default stays. `Structured` and
+  `Digits` reject a typed field whenever the rule runs.
 - Without a request, `validation.Validate` on a struct you filled in yourself: `Any` accepts a typed
   field that holds a reference. `rule.Required` alone passes a zero `ogm.OGM`
   ([laravel/go-framework#461](https://github.com/laravel/go-framework/issues/461)). `Any` rejects it.

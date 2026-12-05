@@ -3,6 +3,7 @@ package ogm_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -274,9 +275,9 @@ func onlyDigits(s string) bool {
 func phpResult(out phpOutput) string {
 	switch {
 	case out.Error != "":
-		return "threw " + out.Error
+		return "threw " + out.Error + ": " + out.Message
 	case out.Warnings != nil:
-		return "returned " + out.Value + " with a warning"
+		return fmt.Sprintf("returned %q with the warnings %q", out.Value, out.Warnings)
 	case out.Value != "":
 		return "returned " + out.Value
 	default:
