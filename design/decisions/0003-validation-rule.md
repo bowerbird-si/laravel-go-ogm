@@ -42,7 +42,10 @@ PHP's package has no validation rule; this is the Laravel idiom for its two vali
 
 ## Consequences
 
-- A JSON number never becomes a reference through a form field that has one of these rules.
+- A JSON number never becomes a reference through a form field that has one of these rules. A type
+  whose `UnmarshalText` turns a number into empty text leaves an empty field: the framework skips
+  every rule for a blank value, so `rule.Required` is what rejects it. (The third release audit
+  found this limit of every non-implicit rule.)
 - `ogmrule.Structured()` and `ogmrule.Digits()` on a typed field fail every time, and so does `Any`
   in a request. That is loud on purpose: a rule that silently did less than its name says is worse.
 - A form that wants a typed field leaves the rule off: the binder then rejects malformed text with its

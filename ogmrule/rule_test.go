@@ -3,6 +3,7 @@ package ogmrule_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/url"
 	"testing"
 
@@ -174,10 +175,12 @@ func newTestApp(t *testing.T) *laraveltest.Client {
 				route.Post("/typed-batch", func(r *web.Request) *web.Response { return ok[typedBatchForm](r) })
 				route.Post("/item", func(r *web.Request) *web.Response { return ok[itemForm](r) })
 				// Types the binder reads from text, with a rule chosen per mode.
-				for name, check := range map[string]ogmrule.Rule{"any": ogmrule.Any(), "digits": ogmrule.Digits(), "structured": ogmrule.Structured()} {
+				for name, check := range modes {
 					route.Post("/reading/"+name, func(r *web.Request) *web.Response { return checkTextForm[readingText](r, check) })
 					route.Post("/normalizing/"+name, func(r *web.Request) *web.Response { return checkTextForm[normalizingText](r, check) })
 					route.Post("/number/"+name, func(r *web.Request) *web.Response { return checkTextForm[json.Number](r, check) })
+					route.Post("/blank/"+name, func(r *web.Request) *web.Response { return blankForm(r, check, false) })
+					route.Post("/blank-required/"+name, func(r *web.Request) *web.Response { return blankForm(r, check, true) })
 				}
 			},
 		},
@@ -431,6 +434,53 @@ func TestTypesThatReadTextFail(t *testing.T) {
 				t.Errorf("the %s rule answers wrongly for %q of a named string type: %v", name, string(value), err)
 			}
 		}
+	}
+}
+
+// emptyingText reads whatever it is given into empty text.
+type emptyingText string
+
+func (t *emptyingText) UnmarshalText([]byte) error {
+	*t = ""
+	return nil
+}
+
+// modes are the three rules, by name.
+var modes = map[string]ogmrule.Rule{"any": ogmrule.Any(), "digits": ogmrule.Digits(), "structured": ogmrule.Structured()}
+
+// blankForm reports what the handler sees for an optional field that a number
+// binds into as empty text. With required, rule.Required is on the field.
+func blankForm(r *web.Request, check ogmrule.Rule, required bool) *web.Response {
+	var form textForm[validation.Sometimes[*emptyingText]]
+	var rules []validation.Rule
+	if required {
+		rules = append(rules, rule.Required)
+	}
+	if err := r.ValidateInto(&form, rule.Field(&form.Reference, append(rules, check)...)); err != nil {
+		return web.Fail(err)
+	}
+	// What the handler sees.
+	text := "<nil>"
+	if form.Reference.Value != nil {
+		text = fmt.Sprintf("%q", string(*form.Reference.Value))
+	}
+	return web.Text(fmt.Sprintf("present=%v text=%s", form.Reference.Present, text))
+}
+
+// TestAValueThatBindsBlankIsSkipped is from the third release audit. Every
+// Laravel rule is skipped for a value that binds as blank. A JSON number given
+// to a type that reads it into empty text therefore leaves an empty field, and
+// never a reference. rule.Required rejects it; without it the handler sees "".
+func TestAValueThatBindsBlankIsSkipped(t *testing.T) {
+	client := newTestApp(t)
+	for name := range modes {
+		// The rule is skipped for the blank value. The handler sees an empty
+		// string, which is not a reference.
+		client.PostJSON("/api/blank/"+name, map[string]any{"reference": 123456789002}).
+			AssertOK().AssertSee(`present=true text=""`)
+		// With rule.Required the empty field is rejected.
+		client.PostJSON("/api/blank-required/"+name, map[string]any{"reference": 123456789002}).
+			AssertStatus(422).AssertInvalid("reference")
 	}
 }
 

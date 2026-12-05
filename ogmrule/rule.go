@@ -40,6 +40,10 @@ const (
 // type with UnmarshalText and json.Number. Bind the reference as a string in a
 // form. Without a request, Any accepts a typed field that holds a reference;
 // see checkBound.
+//
+// A value that binds as blank is skipped before the rule runs. A type whose
+// UnmarshalText turns a number into empty text leaves an empty field that way,
+// never a reference; rule.Required rejects it.
 type Rule struct {
 	mode    mode
 	message string

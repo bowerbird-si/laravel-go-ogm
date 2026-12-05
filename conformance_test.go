@@ -169,9 +169,13 @@ func TestConformanceGenerate(t *testing.T) {
 					t.Fatalf("case %q (prefix %q): Go error = %v, want ErrInvalidPrefix; PHP %s",
 						tc.ID, prefix, err, phpResult(out))
 				}
-				if out.Error == "InvalidArgumentException" {
-					t.Fatalf("case %q: PHP now rejects the prefix %q as invalid, so this row is no longer a divergence: "+
-						"update parity.toml", tc.ID, prefix)
+				// The outcomes PHP 0.2.0 has: a string that is not a reference,
+				// a TypeError, or TooMuchDigits. Any other rejection means PHP
+				// now rejects the prefix for what it holds, and the row is no
+				// longer a divergence.
+				if out.Error != "" && out.Error != "TypeError" && out.Error != `Ruudvdd\OGM\Exception\TooMuchDigits` {
+					t.Fatalf("case %q: PHP now answers %s for the prefix %q, so this row is no longer a "+
+						"divergence: update parity.toml", tc.ID, phpResult(out), prefix)
 				}
 				t.Logf("differs from PHP by design: PHP %s, Go ErrInvalidPrefix", phpResult(out))
 				return

@@ -101,13 +101,18 @@ func (f *InvoiceFilter) Rules() validation.Rules {
 Bind the field as a `string`, a `*string`, a `validation.Sometimes[string]` or a named string type without
 `UnmarshalText`.
 
-Numbers, booleans, lists and maps fail every rule. A JSON number drops leading zeros: `090933755493`
-sent as a number arrives as `90933755493`. Clients must send the reference as a JSON string.
+Numbers, booleans, lists and maps fail every rule. Send the reference as a JSON string: a reference
+that starts with a zero, such as `090933755493`, cannot be written as a JSON number at all, and
+`123456789002` sent as a number fails.
 
 The binder gives the digits of a JSON number, as text, to every type that reads itself from text. So a
 rule cannot tell what the request sent for a field typed `ogm.OGM`, for a named string type with its
-own `UnmarshalText`, or for `json.Number`. Every rule fails the last two, and fails a field typed
-`ogm.OGM` in a request.
+own `UnmarshalText`, or for `json.Number`. Every rule fails the last two when it runs, and fails a
+field typed `ogm.OGM` in a request.
+
+Like every Laravel rule, they are skipped for a value that binds as blank. A type whose `UnmarshalText`
+turns a number into empty text therefore leaves an empty field, never a reference. Add `rule.Required`
+to reject it, as for any other empty field.
 
 - In a form, bind the reference as a `string`. After validation, `ogm.Parse` turns it into an `ogm.OGM`.
 - Without a request, `validation.Validate` on a struct you filled in yourself, `Any` accepts a typed

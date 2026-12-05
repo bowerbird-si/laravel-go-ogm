@@ -277,6 +277,21 @@ func TestGenerateWithPrefix(t *testing.T) {
 		}
 	}
 
+	// The digits after a short prefix are random. With the prefix 123 there
+	// are 10^7 bases, so 1000 draws repeat 0.05 times on average: fewer than
+	// 990 distinct results cannot happen by chance.
+	seen := make(map[string]struct{}, 1000)
+	for range 1000 {
+		ref, err := ogm.GenerateWithPrefix("123")
+		if err != nil {
+			t.Fatal(err)
+		}
+		seen[assertReference(t, ref.Digits(), "123", false)] = struct{}{}
+	}
+	if len(seen) < 990 {
+		t.Errorf("ogm.GenerateWithPrefix(\"123\") gave only %d distinct references in 1000 calls", len(seen))
+	}
+
 	// Ten digits leave nothing to chance.
 	ref, err := ogm.GenerateWithPrefix("1234567890")
 	if err != nil {
