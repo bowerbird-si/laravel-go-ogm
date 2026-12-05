@@ -4,7 +4,7 @@ This page installs the module, then shows how to create, check, format and store
 reference with the `ogm` package.
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-ogm@main
+go get github.com/bowerbird-si/laravel-go-ogm
 ```
 
 The module needs Go 1.27 or later. The `ogm` package imports the standard library only and has no

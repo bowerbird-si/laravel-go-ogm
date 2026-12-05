@@ -1,17 +1,17 @@
 # laravel-go-ogm
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-ogm/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-ogm/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2055%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-go-ogm/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-go-ogm/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![Go reference](https://img.shields.io/badge/pkg.go.dev-reference-blue?style=flat&logo=go)](https://pkg.go.dev/github.com/bowerbird-si/laravel-go-ogm) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://oss.bowerbird.si/go-ogm/) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2055%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![Go 1.27](https://img.shields.io/badge/Go-1.27-blue?style=flat&logo=go)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Go port of [`ruudvdd/ogm`](https://github.com/ruudvdd/ogm): generate, validate and format Belgian structured payment references (OGM/VCS) for Go and Laravel for Go. Community package, not affiliated with Laravel. A reference such as `+++090/9337/55493+++` has 12 digits: a base of ten and two check digits, the base modulo 97, written `97` when the remainder is 0. Belgian banks use it to match a transfer to an invoice. The `ogm` package parses, generates and formats references with the standard library only; `ogmrule` adds validation rules for Laravel for Go. The tests compare the output with fixtures that the PHP package generates.
 
-**Status:** pre-release. Install from the main branch.
+**Status:** alpha. v0.1.0 is the first release; the API may still change before 1.0.
 
 ## Quick start
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-ogm@main
+go get github.com/bowerbird-si/laravel-go-ogm
 ```
 
 ```go
@@ -107,7 +107,7 @@ prefix, the format and the check digits of both answers. The reasons are in
 ## Installation and configuration
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-ogm@main
+go get github.com/bowerbird-si/laravel-go-ogm
 ```
 
 There is nothing to configure. Import `github.com/bowerbird-si/laravel-go-ogm` for the `ogm` package,
@@ -138,8 +138,7 @@ Based on [ruudvdd/ogm](https://github.com/ruudvdd/ogm) (MIT). Its licence notice
 
 ## Status and licence
 
-Pre-release: install it from the main branch with
-`go get github.com/bowerbird-si/laravel-go-ogm@main`. Maintenance status is active. MIT licence, see
-[LICENSE](LICENSE).
+Alpha. Install it with `go get github.com/bowerbird-si/laravel-go-ogm`. Maintenance status is active.
+MIT licence, see [LICENSE](LICENSE).
 
 Community package, not affiliated with Laravel.

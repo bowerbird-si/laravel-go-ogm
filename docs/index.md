@@ -7,10 +7,10 @@ A reference such as `+++090/9337/55493+++` is 12 digits: a base of ten digits an
 `ogm` package parses, generates, formats and stores references using the standard library only. The
 `ogmrule` package adds validation rules for Laravel for Go.
 
-The package is a pre-release. Install it from the main branch:
+The package is alpha. Install it:
 
 ```sh
-go get github.com/bowerbird-si/laravel-go-ogm@main
+go get github.com/bowerbird-si/laravel-go-ogm
 ```
 
 | If you want to… | Read |
