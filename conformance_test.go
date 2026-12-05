@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -29,6 +30,7 @@ type phpOutput struct {
 	Valid    bool     `json:"valid"`
 	Value    string   `json:"value"`
 	Error    string   `json:"error"`
+	Message  string   `json:"message"`
 	Warnings []string `json:"warnings"`
 }
 
@@ -133,6 +135,21 @@ func TestConformanceValidate(t *testing.T) {
 	}
 }
 
+// phpPrefixOutcomes is what PHP 0.2.0 does with a prefix that is not all digits,
+// case by case. Go returns ErrInvalidPrefix for each of them.
+var phpPrefixOutcomes = map[string]phpOutput{
+	// PHP does arithmetic on the prefix: a string that is not a reference, with a warning.
+	"generate-prefix-trailing-non-digit-php-quirk": {Value: "123456789x39", Warnings: []string{"A non-numeric value encountered"}},
+	// A prefix that starts with a non-digit is not a number at all.
+	"generate-prefix-leading-non-digit-php-quirk": {Error: "TypeError", Message: "Unsupported operand types: string % int"},
+	// PHP measures the prefix before it looks at it: 11 bytes throw.
+	"generate-error-too-long-non-digit-prefix": {Error: `Ruudvdd\OGM\Exception\TooMuchDigits`, Message: "You can't provide more than 10 digits to generate an OGM"},
+	"generate-error-too-long-negative-int":     {Error: `Ruudvdd\OGM\Exception\TooMuchDigits`, Message: "You can't provide more than 10 digits to generate an OGM"},
+	// A leading space or a minus sign goes into the result, without a warning.
+	"generate-prefix-spaces-php-quirk":       {Value: " 12345678939"},
+	"generate-prefix-negative-int-php-quirk": {Value: "-123456789-39"},
+}
+
 func TestConformanceGenerate(t *testing.T) {
 	cases := readCases(t, "generate")
 	php := readFixtures(t, "generate")
@@ -161,21 +178,21 @@ func TestConformanceGenerate(t *testing.T) {
 			// What a Go caller passes to GenerateWithPrefix for this case.
 			ref, err := ogm.GenerateWithPrefix(prefix)
 
-			// A prefix with a non-digit is not a prefix in Go, whatever PHP made of it:
-			// a string that is not a reference, a TypeError, or TooMuchDigits. PHP
-			// measures the prefix in bytes, as Go does.
+			// A prefix with a non-digit is not a prefix in Go. PHP makes something
+			// else of it: the outcome is pinned per case, so a change in what PHP
+			// answers, or in the fixture, fails here until the divergence record
+			// (parity.toml, the README) is updated.
 			if !onlyDigits(prefix) {
 				if !errors.Is(err, ogm.ErrInvalidPrefix) {
 					t.Fatalf("case %q (prefix %q): Go error = %v, want ErrInvalidPrefix; PHP %s",
 						tc.ID, prefix, err, phpResult(out))
 				}
-				// The outcomes PHP 0.2.0 has: a string that is not a reference,
-				// a TypeError, or TooMuchDigits. Any other rejection means PHP
-				// now rejects the prefix for what it holds, and the row is no
-				// longer a divergence.
-				if out.Error != "" && out.Error != "TypeError" && out.Error != `Ruudvdd\OGM\Exception\TooMuchDigits` {
-					t.Fatalf("case %q: PHP now answers %s for the prefix %q, so this row is no longer a "+
-						"divergence: update parity.toml", tc.ID, phpResult(out), prefix)
+				if want, pinned := phpPrefixOutcomes[tc.ID]; !pinned {
+					t.Fatalf("case %q: PHP answers %s for the prefix %q, and no outcome is pinned for it",
+						tc.ID, phpResult(out), prefix)
+				} else if !reflect.DeepEqual(out, want) {
+					t.Fatalf("case %q: PHP now answers %s, where the record says %s. If PHP changed, this "+
+						"row may no longer be a divergence: update parity.toml", tc.ID, phpResult(out), phpResult(want))
 				}
 				t.Logf("differs from PHP by design: PHP %s, Go ErrInvalidPrefix", phpResult(out))
 				return

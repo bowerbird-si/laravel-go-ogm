@@ -31,25 +31,28 @@ PHP's package has no validation rule; this is the Laravel idiom for its two vali
   blank field is left to `rule.Required`, like the framework's own rules.
 - A string (or a named string type) is checked with the mode's parser. Numbers, booleans, lists and
   maps fail. The rule never looks at other input.
-- In a request, every rule fails a value typed `ogm.OGM`. The package doc and the guide say to bind
-  the reference as a string in a form.
-- Without a request, where the value was set in code, `Any` accepts a typed value that holds a
+- A field typed `ogm.OGM` that was bound from request input fails every rule. A value the
+  application set beforehand is not submitted input: with `QueryInto`, a reference set before the
+  query stays when the query is empty or its value was rejected, and the submitted value did not
+  pass. The package doc and the guide say to bind the reference as a string in a form.
+- Without request input, where the value was set in code, `Any` accepts a typed value that holds a
   reference and rejects the zero value. `Structured` and `Digits` reject a typed value there too.
-  "Without a request" is `len(field.Input()) == 0`.
+  "Without request input" is `len(field.Input()) == 0`.
 - A named string type without `UnmarshalText` is read as a string. A named string type with
-  `UnmarshalText`, and `json.Number`, fail every rule: the binder gives the first the digits of a JSON
-  number, and the second is a number. (The second release audit found this hole.)
+  `UnmarshalText` fails every rule: the binder gives it the digits of a JSON number. A `json.Number`
+  field is filled from a string only, so a number fails in the binder first; the rule fails the field
+  too. (The second release audit found this hole.)
 
 ## Consequences
 
-- A JSON number never becomes a reference through a form field that has one of these rules. A type
-  whose `UnmarshalText` turns a number into empty text leaves an empty field: the framework skips
-  every rule for a blank value, so `rule.Required` is what rejects it. (The third release audit
-  found this limit of every non-implicit rule.)
+- A JSON number never becomes a reference through a form field that has one of these rules. These
+  rules are not implicit: the framework skips them, as most of its own, for a value that binds as
+  blank. A type whose `UnmarshalText` reads a number into empty text leaves its bound text empty, so
+  `Parse` rejects it, and `rule.Required` rejects the field. (The third release audit found this
+  limit of every non-implicit rule.)
 - `ogmrule.Structured()` and `ogmrule.Digits()` on a typed field fail every time, and so does `Any`
-  in a request. That is loud on purpose: a rule that silently did less than its name says is worse.
-- A form that wants a typed field leaves the rule off: the binder then rejects malformed text with its
-  own type-mismatch message, but it does accept a JSON number.
+  for a typed field bound from request input. That is loud on purpose: a rule that silently did less
+  than its name says is worse.
 - `rule.Required` alone still passes a zero `ogm.OGM` without a request; `ogmrule.Any()` catches it.
   The gaps are reported to the framework:
   [laravel/go-framework#461](https://github.com/laravel/go-framework/issues/461) and

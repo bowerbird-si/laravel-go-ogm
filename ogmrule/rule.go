@@ -30,20 +30,21 @@ const (
 // payment reference (OGM/VCS). The zero value is the same as Any.
 //
 // The field is a string, a *string, a validation.Sometimes[string] or a named
-// string type without UnmarshalText. As for the framework's own rules, a field
-// that is missing, null or blank is skipped: add rule.Required when it must be
-// sent.
+// string type without UnmarshalText. The rule is not implicit, like most of
+// the framework's own: a field that is missing, null or bound blank is
+// skipped, and an omitted Sometimes field skips every rule. Add rule.Required
+// when the field must be sent.
 //
 // The binder hands the digits of a JSON number to any type that reads itself
 // from text, and a rule cannot see which form was sent either. So every rule
-// fails a field typed ogm.OGM in a request, and always fails a named string
-// type with UnmarshalText and json.Number. Bind the reference as a string in a
-// form. Without a request, Any accepts a typed field that holds a reference;
-// see checkBound.
+// fails a field typed ogm.OGM that was bound from request input, and always
+// fails a named string type with UnmarshalText and json.Number. Bind the
+// reference as a string in a form. Without request input, Any accepts a typed
+// field that holds a reference, and rejects the zero value; see checkBound.
 //
 // A value that binds as blank is skipped before the rule runs. A type whose
-// UnmarshalText turns a number into empty text leaves an empty field that way,
-// never a reference; rule.Required rejects it.
+// UnmarshalText reads a number into empty text leaves its bound text empty, so
+// Parse rejects that text; rule.Required rejects the field.
 type Rule struct {
 	mode    mode
 	message string
