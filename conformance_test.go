@@ -162,11 +162,16 @@ func TestConformanceGenerate(t *testing.T) {
 			ref, err := ogm.GenerateWithPrefix(prefix)
 
 			// A prefix with a non-digit is not a prefix in Go, whatever PHP made of it:
-			// a reference with the junk inside, a TypeError, or TooMuchDigits.
+			// a string that is not a reference, a TypeError, or TooMuchDigits. PHP
+			// measures the prefix in bytes, as Go does.
 			if !onlyDigits(prefix) {
 				if !errors.Is(err, ogm.ErrInvalidPrefix) {
 					t.Fatalf("case %q (prefix %q): Go error = %v, want ErrInvalidPrefix; PHP %s",
 						tc.ID, prefix, err, phpResult(out))
+				}
+				if out.Error == "InvalidArgumentException" {
+					t.Fatalf("case %q: PHP now rejects the prefix %q as invalid, so this row is no longer a divergence: "+
+						"update parity.toml", tc.ID, prefix)
 				}
 				t.Logf("differs from PHP by design: PHP %s, Go ErrInvalidPrefix", phpResult(out))
 				return

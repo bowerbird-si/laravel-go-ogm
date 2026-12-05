@@ -36,6 +36,9 @@ PHP's package has no validation rule; this is the Laravel idiom for its two vali
 - Without a request, where the value was set in code, `Any` accepts a typed value that holds a
   reference and rejects the zero value. `Structured` and `Digits` reject a typed value there too.
   "Without a request" is `len(field.Input()) == 0`.
+- A named string type without `UnmarshalText` is read as a string. A named string type with
+  `UnmarshalText`, and `json.Number`, fail every rule: the binder gives the first the digits of a JSON
+  number, and the second is a number. (The second release audit found this hole.)
 
 ## Consequences
 

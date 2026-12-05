@@ -248,13 +248,21 @@ func TestFromBase(t *testing.T) {
 }
 
 func TestGenerate(t *testing.T) {
-	// ogm.Generate reads crypto/rand, so only what holds for every result is checked.
-	for range 100 {
+	// Generate reads crypto/rand, so each result is checked without the package,
+	// and the results must differ. 1000 draws from 10^10 bases repeat 0.00005
+	// times on average, so fewer than 990 distinct results cannot happen by
+	// chance. A Generate that returns one value fails here.
+	seen := make(map[string]struct{}, 1000)
+	for range 1000 {
 		ref := ogm.Generate()
 		digits := assertReference(t, ref.Digits(), "", false)
 		if got, want := ref.String(), "+++"+digits[:3]+"/"+digits[3:7]+"/"+digits[7:]+"+++"; got != want {
 			t.Fatalf("String() = %q, want %q", got, want)
 		}
+		seen[digits] = struct{}{}
+	}
+	if len(seen) < 990 {
+		t.Errorf("Generate returned only %d distinct references in 1000 calls", len(seen))
 	}
 }
 

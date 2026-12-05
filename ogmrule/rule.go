@@ -2,6 +2,8 @@ package ogmrule
 
 import (
 	"context"
+	"encoding"
+	"encoding/json"
 	"reflect"
 
 	"github.com/bowerbird-si/laravel-go-ogm"
@@ -28,15 +30,16 @@ const (
 // payment reference (OGM/VCS). The zero value is the same as Any.
 //
 // The field is a string, a *string, a validation.Sometimes[string] or a named
-// string type. As for the framework's own rules, a field that is missing, null
-// or blank is skipped: add rule.Required when it must be sent.
+// string type without UnmarshalText. As for the framework's own rules, a field
+// that is missing, null or blank is skipped: add rule.Required when it must be
+// sent.
 //
-// A field typed ogm.OGM is read by the binder before any rule runs, and the
-// binder reads all four forms. A rule cannot see which form was sent, or
-// whether the request sent a number rather than text. So in a request, every
-// rule fails a field typed ogm.OGM. Bind the reference as a string in a form.
-// Without a request, Any accepts a typed field that holds a reference; see
-// checkBound.
+// The binder hands the digits of a JSON number to any type that reads itself
+// from text, and a rule cannot see which form was sent either. So every rule
+// fails a field typed ogm.OGM in a request, and always fails a named string
+// type with UnmarshalText and json.Number. Bind the reference as a string in a
+// form. Without a request, Any accepts a typed field that holds a reference;
+// see checkBound.
 type Rule struct {
 	mode    mode
 	message string
@@ -101,15 +104,18 @@ func (r Rule) check(field validation.Field) bool {
 	return r.checkBound(bound, field)
 }
 
-// checkText checks a value that holds text.
+var (
+	jsonNumberType      = reflect.TypeFor[json.Number]()
+	textUnmarshalerType = reflect.TypeFor[encoding.TextUnmarshaler]()
+)
+
+// checkText checks a value that holds text: a string, or a named string type
+// that the binder fills from a string only.
 func (r Rule) checkText(value any) bool {
-	var text string
-	switch value := value.(type) {
-	case string:
-		text = value
-	default:
+	text, ok := value.(string)
+	if !ok {
 		typed := reflect.ValueOf(value)
-		if typed.Kind() != reflect.String {
+		if typed.Kind() != reflect.String || readsText(typed.Type()) {
 			return false
 		}
 		text = typed.String()
@@ -125,6 +131,12 @@ func (r Rule) checkText(value any) bool {
 		_, err = ogm.Parse(text)
 	}
 	return err == nil
+}
+
+// readsText reports whether the binder gives a type the text of a JSON number
+// too, so that the bound value cannot tell what the request sent.
+func readsText(t reflect.Type) bool {
+	return t == jsonNumberType || reflect.PointerTo(t).Implements(textUnmarshalerType)
 }
 
 // checkBound checks a field that holds an ogm.OGM. Binding has already read the

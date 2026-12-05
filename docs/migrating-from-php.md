@@ -23,8 +23,8 @@ give the string you need.
 | `$generator->generate(false, '1234567890')` | `ogm.GenerateWithPrefix("1234567890")`, the same as `ogm.FromBase("1234567890")` |
 | `TooMuchDigits` (prefix longer than ten) | `ogm.ErrPrefixTooLong` |
 | `InvalidArgumentException` (prefix of another type) | Doesn't compile: the prefix is a `string` |
-| A prefix of at most 10 characters with non-digits | `ogm.ErrInvalidPrefix`. PHP returns a string that is not a reference (`123456789x39`), or throws `TypeError` (`x234567890`) |
-| An overlong prefix with non-digits, as `1234567890x` | `ogm.ErrInvalidPrefix`. PHP throws `TooMuchDigits`: it checks the length first |
+| A prefix of at most 10 bytes with non-digits | `ogm.ErrInvalidPrefix`. PHP returns a string that is not a reference (`123456789x39`), or throws `TypeError` (`x234567890`) |
+| An overlong prefix with non-digits, as `1234567890x` | `ogm.ErrInvalidPrefix`. PHP throws `TooMuchDigits`: it checks the length in bytes first |
 
 Go reads the random digits from `crypto/rand`. It does not promise that two generated references
 differ: keep a unique index on the column that stores them.
@@ -54,7 +54,7 @@ In four places PHP doesn't do what its README and tests describe, and Go does. E
 | `digitsAreValid('abcdefghij97')` | `true` ([#3](https://github.com/ruudvdd/ogm/issues/3)) | `ValidDigits` is `false`: it needs 12 ASCII digits |
 | `generate(false, '123456789x')` | `123456789x39` ([#4](https://github.com/ruudvdd/ogm/issues/4)) | `ErrInvalidPrefix` |
 
-Go checks the prefix's characters before its length, so an 11-character prefix with a non-digit gives
+Go checks the prefix's bytes before its length, so a prefix of 11 bytes with a non-digit gives
 `ErrInvalidPrefix`, where PHP throws `TooMuchDigits`.
 
 An integer prefix in PHP becomes a string in Go. Write it with the leading zeros you mean: `"0012"` and

@@ -98,15 +98,16 @@ func (f *InvoiceFilter) Rules() validation.Rules {
 
 ## Field types
 
-Bind the field as a `string`, a `*string`, a `validation.Sometimes[string]` or a named string type.
+Bind the field as a `string`, a `*string`, a `validation.Sometimes[string]` or a named string type without
+`UnmarshalText`.
 
 Numbers, booleans, lists and maps fail every rule. A JSON number drops leading zeros: `090933755493`
 sent as a number arrives as `90933755493`. Clients must send the reference as a JSON string.
 
-A field typed `ogm.OGM` is read by the binder before any rule runs, and the binder reads all four forms.
-By then a rule cannot tell which form the client sent, or whether the request sent a number rather than
-text: the binder hands a JSON number's digits to `ogm.OGM` as text. So in a request, every rule fails a
-field typed `ogm.OGM`.
+The binder gives the digits of a JSON number, as text, to every type that reads itself from text. So a
+rule cannot tell what the request sent for a field typed `ogm.OGM`, for a named string type with its
+own `UnmarshalText`, or for `json.Number`. Every rule fails the last two, and fails a field typed
+`ogm.OGM` in a request.
 
 - In a form, bind the reference as a `string`. After validation, `ogm.Parse` turns it into an `ogm.OGM`.
 - Without a request, `validation.Validate` on a struct you filled in yourself, `Any` accepts a typed

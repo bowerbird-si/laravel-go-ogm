@@ -12,9 +12,11 @@
 //		)
 //	}
 //
-// Bind the field as a string (or *string, or validation.Sometimes[string]). In
-// a request, every rule fails a field typed ogm.OGM: the binder has already
-// read its text, in any of the four forms, before a rule runs.
+// Bind the field as a string (or *string, or validation.Sometimes[string]). The
+// binder has already read a field typed ogm.OGM before a rule runs, and gives a
+// JSON number's digits to any type with UnmarshalText, so in a request every
+// rule fails a typed field, and it always fails json.Number and a named string
+// type with UnmarshalText.
 //
 // Community package, not affiliated with Laravel.
 package ogmrule

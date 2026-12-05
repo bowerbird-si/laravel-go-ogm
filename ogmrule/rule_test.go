@@ -2,6 +2,7 @@ package ogmrule_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/url"
 	"testing"
 
@@ -172,6 +173,12 @@ func newTestApp(t *testing.T) *laraveltest.Client {
 				route.Post("/batch", func(r *web.Request) *web.Response { return ok[batchForm](r) })
 				route.Post("/typed-batch", func(r *web.Request) *web.Response { return ok[typedBatchForm](r) })
 				route.Post("/item", func(r *web.Request) *web.Response { return ok[itemForm](r) })
+				// Types the binder reads from text, with a rule chosen per mode.
+				for name, check := range map[string]ogmrule.Rule{"any": ogmrule.Any(), "digits": ogmrule.Digits(), "structured": ogmrule.Structured()} {
+					route.Post("/reading/"+name, func(r *web.Request) *web.Response { return checkTextForm[readingText](r, check) })
+					route.Post("/normalizing/"+name, func(r *web.Request) *web.Response { return checkTextForm[normalizingText](r, check) })
+					route.Post("/number/"+name, func(r *web.Request) *web.Response { return checkTextForm[json.Number](r, check) })
+				}
 			},
 		},
 	})
@@ -342,6 +349,89 @@ func TestKeysWithDotsAndUnrelatedInput(t *testing.T) {
 	post("/api/item", `{"item":{"reference":"090933755493"},"item.reference":123456789002}`, 200)
 	post("/api/item", `{"item":{"reference":"bad"},"item.reference":"090933755493"}`, 422)
 	post("/api/item", `{"item":{"reference":123456789002},"item.reference":"090933755493"}`, 422)
+}
+
+// readingText is a named string type with its own UnmarshalText: the binder
+// gives it the digits of a JSON number as text.
+type readingText string
+
+func (t *readingText) UnmarshalText(text []byte) error {
+	*t = readingText(text)
+	return nil
+}
+
+// normalizingText keeps only the String form of what it reads, so a bound value
+// no longer shows which form was sent.
+type normalizingText string
+
+func (t *normalizingText) UnmarshalText(text []byte) error {
+	ref, err := ogm.Parse(string(text))
+	if err != nil {
+		return err
+	}
+	*t = normalizingText(ref.String())
+	return nil
+}
+
+// textForm holds one field of a type the binder reads from text.
+type textForm[T any] struct {
+	Reference T `json:"reference"`
+}
+
+// checkTextForm validates that field with the given rule.
+func checkTextForm[T any](r *web.Request, check ogmrule.Rule) *web.Response {
+	var form textForm[T]
+	if err := r.ValidateInto(&form, rule.Field(&form.Reference, rule.Required, check)); err != nil {
+		return web.Fail(err)
+	}
+	return web.Text("ok")
+}
+
+// TestTypesThatReadTextFail is from the second release audit. The binder hands
+// the digits of a JSON number to any type with UnmarshalText, and json.Number
+// is a number, so a rule cannot know what the request sent for such a field:
+// every rule fails them, whatever they hold.
+func TestTypesThatReadTextFail(t *testing.T) {
+	client := newTestApp(t)
+	for _, dir := range []string{"reading", "normalizing", "number"} {
+		for _, name := range []string{"any", "digits", "structured"} {
+			for _, body := range []string{
+				`{"reference":123456789002}`,
+				`{"reference":"090933755493"}`,
+				`{"reference":"+++090/9337/55493+++"}`,
+			} {
+				client.PostBody("/api/"+dir+"/"+name, "application/json", []byte(body)).
+					AssertStatus(422).
+					AssertInvalid("reference")
+			}
+		}
+	}
+
+	// Called directly, the rules answer the same.
+	ctx := context.Background()
+	rules := map[string]ogmrule.Rule{"any": ogmrule.Any(), "digits": ogmrule.Digits(), "structured": ogmrule.Structured(), "zero": {}}
+	for name, check := range rules {
+		for _, value := range []any{
+			json.Number("090933755493"), readingText("090933755493"), normalizingText("+++090/9337/55493+++"),
+		} {
+			if err := check.Validate(ctx, validation.Field{Value: value}); err == nil {
+				t.Errorf("the %s rule accepted %#v", name, value)
+			}
+		}
+	}
+
+	// A named string type without UnmarshalText is read as a string: each rule
+	// answers for it as for a string.
+	const digits, plus = namedRef("090933755493"), namedRef("+++090/9337/55493+++")
+	for name, accepted := range map[string][2]bool{
+		"any": {true, true}, "zero": {true, true}, "digits": {true, false}, "structured": {false, true},
+	} {
+		for i, value := range []namedRef{digits, plus} {
+			if err := rules[name].Validate(ctx, validation.Field{Value: value}); (err == nil) != accepted[i] {
+				t.Errorf("the %s rule answers wrongly for %q of a named string type: %v", name, string(value), err)
+			}
+		}
+	}
 }
 
 func TestTypedFieldWithoutARequest(t *testing.T) {

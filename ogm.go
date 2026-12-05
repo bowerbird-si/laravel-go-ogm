@@ -151,7 +151,7 @@ func Generate() OGM {
 //
 // A prefix with any byte but an ASCII digit gives ErrInvalidPrefix. A prefix
 // longer than 10 digits gives ErrPrefixTooLong. The digits are checked first,
-// so a prefix of 11 characters with a letter in it is ErrInvalidPrefix.
+// so a prefix of 11 bytes with a letter in it is ErrInvalidPrefix.
 //
 // GenerateWithPrefix does not guarantee that two references differ, and a long
 // prefix leaves few possible references: after 6 digits, 10,000 remain. Enforce

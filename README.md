@@ -91,12 +91,12 @@ prefix, the format and the check digits of both answers. The reasons are in
   `abcdefghij97`, `00000000011x` and `0x1234567997` pass. It also takes a number: `digitsAreValid(123456789002)`
   is `true`. Go's `ValidDigits` takes a string and requires exactly 12 ASCII digits.
   Reported upstream: [ruudvdd/ogm#3](https://github.com/ruudvdd/ogm/issues/3).
-- **Non-digits in the prefix.** PHP's `Generator::generate` checks the prefix's length, then does
-  arithmetic on whatever it holds. A prefix of at most 10 characters that is not all digits gives a
+- **Non-digits in the prefix.** PHP's `Generator::generate` checks the prefix's length in bytes, then
+  does arithmetic on whatever it holds. A prefix of at most 10 bytes that is not all digits gives a
   string that is not a reference, such as `123456789x39` (with a warning) or `-123456789-39` (without
   one), or a `TypeError`, as `x234567890` does. A longer prefix throws `TooMuchDigits` first. Go's
   `GenerateWithPrefix` returns `ErrInvalidPrefix` for a prefix with any byte other than an ASCII digit.
-  It checks that before the length, so an 11-character prefix with a letter in it is `ErrInvalidPrefix`,
+  It checks that before the length, so a prefix of 11 bytes with a letter in it is `ErrInvalidPrefix`,
   not `ErrPrefixTooLong`. Reported upstream: [ruudvdd/ogm#4](https://github.com/ruudvdd/ogm/issues/4).
 - **The prefix is a string.** PHP takes a string or an integer. Go takes a `string`, so an integer prefix
   is written `"1234"`, and a prefix such as `"0012"` keeps its leading zeros. Another type doesn't
@@ -125,7 +125,7 @@ validation rules. The [guide](docs/index.md) covers
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-31 tests · 55 PHP fixtures (counted by `kit readme`)
+32 tests · 55 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 ## Contributing
