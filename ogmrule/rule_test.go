@@ -17,21 +17,11 @@ import (
 	"github.com/bowerbird-si/laravel-go-ogm/ogmrule"
 )
 
-type paymentStringForm struct {
-	Reference string `json:"reference"`
-}
-
-func (f *paymentStringForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Reference, rule.Required, ogmrule.Any()))
-}
-
-type structuredForm struct {
-	Reference string `json:"reference"`
-}
-
-func (f *structuredForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Reference, rule.Required, ogmrule.Structured()))
-}
+const (
+	anyMessage        = "The reference field must be a valid structured payment reference (OGM)."
+	structuredMessage = "The reference field must be a structured payment reference like +++123/4567/89002+++."
+	digitsMessage     = "The reference field must be a 12-digit structured payment reference."
+)
 
 type digitsForm struct {
 	Reference string `json:"reference"`
@@ -63,6 +53,34 @@ type anyFieldForm struct {
 
 func (f *anyFieldForm) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Reference, ogmrule.Any()))
+}
+
+type namedRef string
+
+type namedStringForm struct {
+	Reference namedRef `json:"reference"`
+}
+
+func (f *namedStringForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Reference, rule.Required, ogmrule.Structured()))
+}
+
+type anyStringForm struct {
+	Reference string `json:"reference"`
+}
+
+func (f *anyStringForm) Rules() validation.Rules {
+	return validation.For(f, rule.Field(&f.Reference, rule.Required, ogmrule.Any()))
+}
+
+// batchForm has a map, so its keys may contain a dot.
+type batchForm struct {
+	Payments map[string]anyStringForm `json:"payments"`
+}
+
+// itemForm nests a form one level down.
+type itemForm struct {
+	Item anyStringForm `json:"item"`
 }
 
 type typedAnyForm struct {
@@ -97,14 +115,16 @@ func (f *typedDigitsForm) Rules() validation.Rules {
 	return validation.For(f, rule.Field(&f.Reference, ogmrule.Digits()))
 }
 
-type namedRef string
-
-type namedStringForm struct {
-	Reference namedRef `json:"reference"`
+// typedBatchForm is the release audit's case: typed fields under a map.
+type typedBatchForm struct {
+	Payments map[string]typedAnyForm `json:"payments"`
 }
 
-func (f *namedStringForm) Rules() validation.Rules {
-	return validation.For(f, rule.Field(&f.Reference, rule.Required, ogmrule.Structured()))
+func ok[T any](r *web.Request) *web.Response {
+	if _, err := r.Validate[T](); err != nil {
+		return web.Fail(err)
+	}
+	return web.Text("ok")
 }
 
 func newTestApp(t *testing.T) *laraveltest.Client {
@@ -114,7 +134,7 @@ func newTestApp(t *testing.T) *laraveltest.Client {
 			Web: func(route *routing.Router, _ *config.Config) {
 				route.Get("/pay", func(*web.Request) *web.Response { return web.Text("form") })
 				route.Post("/pay", func(r *web.Request) *web.Response {
-					form, err := r.Validate[structuredForm]()
+					form, err := r.Validate[PaymentForm]()
 					if err != nil {
 						return web.Fail(err)
 					}
@@ -123,69 +143,35 @@ func newTestApp(t *testing.T) *laraveltest.Client {
 			},
 			API: func(route *routing.Router, _ *config.Config) {
 				route.Post("/any", func(r *web.Request) *web.Response {
-					form, err := r.Validate[paymentStringForm]()
+					form, err := r.Validate[anyStringForm]()
 					if err != nil {
 						return web.Fail(err)
 					}
 					return web.JSON(form)
 				})
 				route.Post("/structured", func(r *web.Request) *web.Response {
-					form, err := r.Validate[structuredForm]()
+					form, err := r.Validate[PaymentForm]()
 					if err != nil {
 						return web.Fail(err)
 					}
 					return web.JSON(form)
 				})
 				route.Post("/digits", func(r *web.Request) *web.Response {
-					form, err := r.Validate[digitsForm]()
-					if err != nil {
-						return web.Fail(err)
-					}
-					return web.JSON(form)
+					return ok[digitsForm](r)
 				})
-				route.Post("/optional", func(r *web.Request) *web.Response {
-					if _, err := r.Validate[optionalForm](); err != nil {
-						return web.Fail(err)
-					}
-					return web.Text("ok")
-				})
-				route.Post("/sometimes", func(r *web.Request) *web.Response {
-					if _, err := r.Validate[sometimesForm](); err != nil {
-						return web.Fail(err)
-					}
-					return web.Text("ok")
-				})
-				route.Post("/any-field", func(r *web.Request) *web.Response {
-					if _, err := r.Validate[anyFieldForm](); err != nil {
-						return web.Fail(err)
-					}
-					return web.Text("ok")
-				})
-				route.Post("/typed-any", func(r *web.Request) *web.Response {
-					form, err := r.Validate[typedAnyForm]()
-					if err != nil {
-						return web.Fail(err)
-					}
-					return web.JSON(form)
-				})
-				route.Post("/typed-ptr-any", func(r *web.Request) *web.Response {
-					if _, err := r.Validate[typedPtrAnyForm](); err != nil {
-						return web.Fail(err)
-					}
-					return web.Text("ok")
-				})
+				route.Post("/optional", func(r *web.Request) *web.Response { return ok[optionalForm](r) })
+				route.Post("/sometimes", func(r *web.Request) *web.Response { return ok[sometimesForm](r) })
+				route.Post("/any-field", func(r *web.Request) *web.Response { return ok[anyFieldForm](r) })
+				route.Post("/named", func(r *web.Request) *web.Response { return ok[namedStringForm](r) })
+				route.Post("/typed-any", func(r *web.Request) *web.Response { return ok[typedAnyForm](r) })
+				route.Post("/typed-ptr-any", func(r *web.Request) *web.Response { return ok[typedPtrAnyForm](r) })
 				route.Post("/typed-structured", func(r *web.Request) *web.Response {
-					if _, err := r.Validate[typedStructuredForm](); err != nil {
-						return web.Fail(err)
-					}
-					return web.Text("ok")
+					return ok[typedStructuredForm](r)
 				})
-				route.Post("/typed-digits", func(r *web.Request) *web.Response {
-					if _, err := r.Validate[typedDigitsForm](); err != nil {
-						return web.Fail(err)
-					}
-					return web.Text("ok")
-				})
+				route.Post("/typed-digits", func(r *web.Request) *web.Response { return ok[typedDigitsForm](r) })
+				route.Post("/batch", func(r *web.Request) *web.Response { return ok[batchForm](r) })
+				route.Post("/typed-batch", func(r *web.Request) *web.Response { return ok[typedBatchForm](r) })
+				route.Post("/item", func(r *web.Request) *web.Response { return ok[itemForm](r) })
 			},
 		},
 	})
@@ -194,7 +180,7 @@ func newTestApp(t *testing.T) *laraveltest.Client {
 func TestModesAndHTTPForms(t *testing.T) {
 	client := newTestApp(t)
 
-	// Any accepts all four representations (and surrounding ASCII whitespace).
+	// Any accepts the four forms, with whitespace around them.
 	for _, ref := range []string{
 		"+++090/9337/55493+++",
 		"***090/9337/55493***",
@@ -206,25 +192,34 @@ func TestModesAndHTTPForms(t *testing.T) {
 	}
 	client.PostJSON("/api/any", map[string]any{"reference": "+++090/9337/55494+++"}).
 		AssertStatus(422).
-		AssertInvalidMessage("reference", "The reference field must be a valid structured payment reference (OGM).")
+		AssertInvalidMessage("reference", anyMessage)
+	client.PostJSON("/api/any", map[string]any{"reference": "abcdefghij97"}).
+		AssertStatus(422).
+		AssertInvalidMessage("reference", anyMessage)
 
-	// Structured accepts +++ and *** strictly, rejects plain/slashed/mixed/internal spaces.
-	// (Default Laravel TrimStrings middleware trims outer whitespace before validation.)
+	// Structured accepts +++ and *** only.
 	client.PostJSON("/api/structured", map[string]any{"reference": "+++090/9337/55493+++"}).AssertOK()
 	client.PostJSON("/api/structured", map[string]any{"reference": "***090/9337/55493***"}).AssertOK()
-	for _, bad := range []string{"090933755493", "090/9337/55493", "+++090/9337/55493***", "+++ 090/9337/55493+++"} {
+	for _, bad := range []string{
+		"090933755493", "090/9337/55493", "+++090/9337/55493***", "***090/9337/55493+++",
+		"+++ 090/9337/55493+++", "++090/9337/55493+++", "+++090/9337/55494+++",
+	} {
 		client.PostJSON("/api/structured", map[string]any{"reference": bad}).
 			AssertStatus(422).
-			AssertInvalidMessage("reference", "The reference field must be a structured payment reference like +++123/4567/89002+++.")
+			AssertInvalidMessage("reference", structuredMessage)
 	}
 
-	// Digits accepts 12 plain ASCII digits only.
+	// Digits accepts 12 ASCII digits with the right check digits only.
 	client.PostJSON("/api/digits", map[string]any{"reference": "090933755493"}).AssertOK()
 	for _, bad := range []string{"+++090/9337/55493+++", "090/9337/55493", "abcdefghij97", "090933755494"} {
 		client.PostJSON("/api/digits", map[string]any{"reference": bad}).
 			AssertStatus(422).
-			AssertInvalidMessage("reference", "The reference field must be a 12-digit structured payment reference.")
+			AssertInvalidMessage("reference", digitsMessage)
 	}
+
+	// A named string type is checked like a string.
+	client.PostJSON("/api/named", map[string]any{"reference": "+++090/9337/55493+++"}).AssertOK()
+	client.PostJSON("/api/named", map[string]any{"reference": "090933755493"}).AssertStatus(422)
 
 	// Laravel's TrimStrings middleware trims a submitted string before any rule
 	// runs, so the strict rules accept outer whitespace in a request. Without it
@@ -244,13 +239,13 @@ func TestModesAndHTTPForms(t *testing.T) {
 		AssertSee("+++090/9337/55493+++")
 	client.From("/pay").Post("/pay", url.Values{"reference": {"not-an-ogm"}}).
 		AssertRedirect("/pay").
-		AssertInvalidMessage("reference", "The reference field must be a structured payment reference like +++123/4567/89002+++.")
+		AssertInvalidMessage("reference", structuredMessage)
 	// The slashed form is not a structured reference.
 	client.From("/pay").Post("/pay", url.Values{"reference": {"090/9337/55493"}}).
 		AssertRedirect("/pay").
 		AssertInvalid("reference")
 	// A plus sign that a client did not escape is read as a space. What is
-	// left is the slashed form, which Any accepts and Structured rejects.
+	// left is the slashed form, which Any accepts and the strict rules reject.
 	raw := []byte("reference=+++090/9337/55493+++")
 	client.PostBody("/api/any", "application/x-www-form-urlencoded", raw).AssertOK()
 	client.PostBody("/api/structured", "application/x-www-form-urlencoded", raw).AssertStatus(422)
@@ -266,6 +261,7 @@ func TestOptionalSometimesAndNonStringInputs(t *testing.T) {
 	client.PostJSON("/api/optional", map[string]any{"reference": ""}).AssertOK()
 	client.PostJSON("/api/optional", map[string]any{"reference": "   "}).AssertOK()
 	client.PostJSON("/api/optional", map[string]any{"reference": "bad"}).AssertStatus(422).AssertInvalid("reference")
+	client.PostJSON("/api/optional", map[string]any{"reference": "090/9337/55493"}).AssertOK()
 
 	// Sometimes[string]: omitted passes even with Required; null or invalid fails.
 	client.PostJSON("/api/sometimes", map[string]any{}).AssertOK()
@@ -273,107 +269,170 @@ func TestOptionalSometimesAndNonStringInputs(t *testing.T) {
 	client.PostJSON("/api/sometimes", map[string]any{"reference": nil}).AssertStatus(422).AssertInvalid("reference")
 	client.PostJSON("/api/sometimes", map[string]any{"reference": "bad"}).AssertStatus(422).AssertInvalid("reference")
 
-	// Non-string JSON tokens fail on both string and any fields (never lose leading zeros).
+	// Non-string JSON tokens fail on string fields, on an any field, and in
+	// Sometimes: a number loses its leading zeros.
 	client.PostJSON("/api/any", map[string]any{"reference": 123456789002}).AssertStatus(422).AssertInvalid("reference")
+	client.PostJSON("/api/any", map[string]any{"reference": 90933755493}).AssertStatus(422).AssertInvalid("reference")
+	client.PostJSON("/api/sometimes", map[string]any{"reference": 123456789002}).AssertStatus(422).AssertInvalid("reference")
 	client.PostJSON("/api/any-field", map[string]any{"reference": 123456789002}).AssertStatus(422).AssertInvalid("reference")
 	client.PostJSON("/api/any-field", map[string]any{"reference": true}).AssertStatus(422).AssertInvalid("reference")
-	client.PostJSON("/api/any-field", map[string]any{"reference": []string{"090933755493"}}).AssertStatus(422).AssertInvalid("reference")
+	client.PostJSON("/api/any-field", map[string]any{"reference": []any{}}).AssertStatus(422).AssertInvalid("reference")
+	client.PostJSON("/api/any-field", map[string]any{"reference": map[string]any{}}).AssertStatus(422).AssertInvalid("reference")
+	client.PostJSON("/api/any-field", map[string]any{"reference": "090933755493"}).AssertOK()
 }
 
-func TestTypedOGMFieldBehavior(t *testing.T) {
+// TestTypedFieldInARequest: the binder has already read a field typed ogm.OGM,
+// in any form and from a number too, so every rule fails such a field.
+func TestTypedFieldInARequest(t *testing.T) {
 	client := newTestApp(t)
 
-	// Typed OGM field with Any accepts valid text and rejects JSON numbers.
-	client.PostJSON("/api/typed-any", map[string]any{"reference": "+++090/9337/55493+++"}).AssertOK()
+	for _, ref := range []string{"+++090/9337/55493+++", "090933755493", "090/9337/55493"} {
+		client.PostJSON("/api/typed-any", map[string]any{"reference": ref}).
+			AssertStatus(422).
+			AssertInvalidMessage("reference", anyMessage)
+		client.PostJSON("/api/typed-ptr-any", map[string]any{"reference": ref}).
+			AssertStatus(422).
+			AssertInvalidMessage("reference", anyMessage)
+	}
+	// The audit's case: a JSON number binds to a reference, under a key with a dot.
 	client.PostJSON("/api/typed-any", map[string]any{"reference": 123456789002}).
 		AssertStatus(422).
-		AssertInvalid("reference")
-	client.PostJSON("/api/typed-ptr-any", map[string]any{"reference": 123456789002}).
-		AssertStatus(422).
-		AssertInvalid("reference")
+		AssertInvalidMessage("reference", anyMessage)
+	client.PostJSON("/api/typed-batch", map[string]any{
+		"payments": map[string]any{"invoice.2026": map[string]any{"reference": 123456789002}},
+	}).AssertStatus(422).AssertInvalid("payments.invoice.2026.reference")
+	client.PostJSON("/api/typed-batch", map[string]any{
+		"payments": map[string]any{"invoice": map[string]any{"reference": "090933755493"}},
+	}).AssertStatus(422).AssertInvalid("payments.invoice.reference")
 
-	// Empty string clears a typed OGM field and skips non-implicit rule.
+	// A blank is skipped like for any rule: the field is then the zero value.
 	client.PostJSON("/api/typed-any", map[string]any{"reference": ""}).AssertOK()
+	client.PostJSON("/api/typed-any", map[string]any{"reference": nil}).AssertOK()
+	client.PostJSON("/api/typed-ptr-any", map[string]any{"reference": nil}).AssertOK()
+	// Text that is not a reference fails in the binder, before any rule runs.
+	client.PostJSON("/api/typed-any", map[string]any{"reference": "not-a-reference"}).
+		AssertStatus(422).
+		AssertInvalid("reference")
 
-	// Structured and Digits reject typed OGM fields so strict format constraints are never silently lost.
-	client.PostJSON("/api/typed-structured", map[string]any{"reference": "090933755493"}).
-		AssertStatus(422).
-		AssertInvalid("reference")
-	client.PostJSON("/api/typed-structured", map[string]any{"reference": "+++090/9337/55493+++"}).
-		AssertStatus(422).
-		AssertInvalid("reference")
-	client.PostJSON("/api/typed-digits", map[string]any{"reference": "+++090/9337/55493+++"}).
-		AssertStatus(422).
-		AssertInvalid("reference")
-	client.PostJSON("/api/typed-digits", map[string]any{"reference": "090933755493"}).
-		AssertStatus(422).
-		AssertInvalid("reference")
+	for _, ref := range []string{"+++090/9337/55493+++", "090933755493"} {
+		client.PostJSON("/api/typed-structured", map[string]any{"reference": ref}).AssertStatus(422)
+		client.PostJSON("/api/typed-digits", map[string]any{"reference": ref}).AssertStatus(422)
+	}
+}
+
+// TestKeysWithDotsAndUnrelatedInput is from the release audit. A rule must judge
+// the field's own value only: a key with a dot must not hide a number, and an
+// unrelated input key must not fail a valid field.
+func TestKeysWithDotsAndUnrelatedInput(t *testing.T) {
+	client := newTestApp(t)
+
+	post := func(path, body string, want int) {
+		t.Helper()
+		client.PostBody(path, "application/json", []byte(body)).AssertStatus(want)
+	}
+	// A map key that contains a dot.
+	post("/api/batch", `{"payments":{"invoice.2026":{"reference":"090933755493"}}}`, 200)
+	post("/api/batch", `{"payments":{"invoice.2026":{"reference":123456789002}}}`, 422)
+	post("/api/batch", `{"payments":{"invoice.2026":{"reference":"bad"}}}`, 422)
+	post("/api/batch", `{"payments":{"invoice":{"reference":123456789002}}}`, 422)
+	post("/api/batch", `{"payments":{"0":{"reference":"090933755493"}}}`, 200)
+	post("/api/batch", `{"payments":{"0":{"reference":123456789002}}}`, 422)
+
+	// A nested field next to an input key that spells its path with a dot.
+	post("/api/item", `{"item":{"reference":"090933755493"},"item.reference":123456789002}`, 200)
+	post("/api/item", `{"item":{"reference":"bad"},"item.reference":"090933755493"}`, 422)
+	post("/api/item", `{"item":{"reference":123456789002},"item.reference":"090933755493"}`, 422)
+}
+
+func TestTypedFieldWithoutARequest(t *testing.T) {
+	ctx := context.Background()
+
+	validate := func(form any, wantErrors bool) {
+		t.Helper()
+		v := validation.Validator{}
+		errs, err := v.Validate(ctx, validation.Input{Target: form})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := len(errs.Messages("reference")) > 0; got != wantErrors {
+			t.Fatalf("%T: errors = %v, want errors: %v", form, errs, wantErrors)
+		}
+	}
+
+	// Any accepts a typed field that holds a reference, and rejects the zero
+	// value that rule.Required alone passes.
+	validate(&typedAnyForm{Reference: ogm.MustParse("090933755493")}, false)
+	validate(&typedAnyForm{Reference: ogm.MustParse("+++090/9337/55493+++")}, false)
+	validate(&typedAnyForm{}, true)
+	ref := ogm.MustParse("090933755493")
+	validate(&typedPtrAnyForm{Reference: &ref}, false)
+	// A nil pointer is a missing field: the rule skips it, and Required fails it.
+	validate(&typedPtrAnyForm{}, false)
+	var nilPointer typedPtrAnyForm
+	if errs, err := validation.Validate(ctx, &nilPointer,
+		rule.Field(&nilPointer.Reference, rule.Required, ogmrule.Any())); err != nil || len(errs) != 1 {
+		t.Fatalf("a nil pointer with Required and Any: errors = %v, %v, want one", errs, err)
+	}
+
+	// rule.Required alone passes a zero ogm.OGM (laravel/go-framework#461).
+	var zero typedAnyForm
+	if errs, err := validation.Validate(ctx, &zero, rule.Field(&zero.Reference, rule.Required)); err != nil || len(errs) != 0 {
+		t.Fatalf("Required alone: errors = %v, %v", errs, err)
+	}
+	if errs, err := validation.Validate(ctx, &zero,
+		rule.Field(&zero.Reference, rule.Required, ogmrule.Any())); err != nil || len(errs) != 1 {
+		t.Fatalf("Required and Any: errors = %v, %v, want one", errs, err)
+	}
+
+	// The strict rules cannot know the form of a typed value.
+	validate(&typedStructuredForm{Reference: ogm.MustParse("+++090/9337/55493+++")}, true)
+	validate(&typedDigitsForm{Reference: ogm.MustParse("090933755493")}, true)
 }
 
 func TestDirectStructValidationAndCustomization(t *testing.T) {
 	ctx := context.Background()
 
-	// Without TrimStrings middleware, Structured rejects trailing LF.
-	trailingLF := structuredForm{Reference: "+++090/9337/55493+++\n"}
-	errs, err := validation.Validate(ctx, &trailingLF)
-	if err != nil || len(errs.Messages("reference")) == 0 {
-		t.Fatalf("direct-struct trailing LF must fail Structured(), got %v, %v", errs, err)
+	// Without the TrimStrings middleware, Structured rejects outer whitespace.
+	trailing := PaymentForm{Reference: "+++090/9337/55493+++\n"}
+	if errs, err := validation.Validate(ctx, &trailing); err != nil || len(errs.Messages("reference")) != 1 {
+		t.Fatalf("a trailing newline: errors = %v, %v, want one", errs, err)
 	}
 
-	// Zero value Rule behaves like Any().
+	// The zero Rule is Any.
 	var zeroRule ogmrule.Rule
-	form := paymentStringForm{Reference: "090/9337/55493"}
-	errs, err = validation.Validate(ctx, &form, rule.Field(&form.Reference, zeroRule))
-	if err != nil || len(errs) != 0 {
-		t.Fatalf("zero Rule failed valid slashed ref: %v, %v", errs, err)
+	form := anyStringForm{Reference: "090/9337/55493"}
+	if errs, err := validation.Validate(ctx, &form, rule.Field(&form.Reference, zeroRule)); err != nil || len(errs) != 0 {
+		t.Fatalf("the zero Rule: errors = %v, %v", errs, err)
+	}
+	// Called directly, the rule answers for one value.
+	for _, value := range []any{int64(123456789002), true, []string{"090933755493"}, nil, ""} {
+		if err := zeroRule.Validate(ctx, validation.Field{Value: value}); err == nil {
+			t.Errorf("the zero Rule accepted %#v", value)
+		}
+	}
+	if err := zeroRule.Validate(ctx, validation.Field{Value: "090/9337/55493"}); err != nil {
+		t.Errorf("the zero Rule rejected the slashed form: %v", err)
 	}
 
-	// Named string type works.
-	named := namedStringForm{Reference: "+++090/9337/55493+++"}
-	errs, err = validation.Validate(ctx, &named)
-	if err != nil || len(errs) != 0 {
-		t.Fatalf("named string failed: %v, %v", errs, err)
-	}
-
-	// Direct-struct validation rejects zero ogm.OGM.
-	directZero := typedAnyForm{}
-	errs, err = validation.Validate(ctx, &directZero)
-	if err != nil || len(errs.Messages("reference")) == 0 {
-		t.Fatalf("direct-struct zero OGM should fail, got %v, %v", errs, err)
-	}
-	directValid := typedAnyForm{Reference: ogm.MustParse("090933755493")}
-	errs, err = validation.Validate(ctx, &directValid)
-	if err != nil || len(errs) != 0 {
-		t.Fatalf("direct-struct valid OGM failed: %v, %v", errs, err)
-	}
-
-	// Direct-struct Structured/Digits reject typed OGM.
-	directStrict := typedStructuredForm{Reference: ogm.MustParse("090933755493")}
-	errs, err = validation.Validate(ctx, &directStrict)
-	if err != nil || len(errs.Messages("reference")) == 0 {
-		t.Fatalf("direct-struct typed OGM must fail Structured(), got %v, %v", errs, err)
-	}
-
-	// Custom .Message(...) and rule.Message(...) override with :attribute and Label().
-	bad := paymentStringForm{Reference: "invalid"}
-	errs, err = validation.Validate(ctx, &bad,
+	// Message, rule.Message and Label.
+	bad := anyStringForm{Reference: "invalid"}
+	errs, err := validation.Validate(ctx, &bad,
 		rule.Field(&bad.Reference, ogmrule.Any().Message("Enter a valid :attribute.")).Label("payment reference"),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if got := errs.Messages("reference"); len(got) != 1 || got[0] != "Enter a valid payment reference." {
-		t.Fatalf(".Message() got %v", got)
+		t.Fatalf("Message: got %v", got)
 	}
-
 	errs, err = validation.Validate(ctx, &bad,
-		rule.Field(&bad.Reference, rule.Message(ogmrule.Any().Message("ignored"), "Custom :attribute error.")).Label("OGM"),
+		rule.Field(&bad.Reference, rule.Message(ogmrule.Any().Message("ignored"), "Check the :attribute.")),
 	)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := errs.Messages("reference"); len(got) != 1 || got[0] != "Custom OGM error." {
-		t.Fatalf("rule.Message() got %v", got)
+	if got := errs.Messages("reference"); len(got) != 1 || got[0] != "Check the reference." {
+		t.Fatalf("rule.Message: got %v", got)
 	}
 }
 
@@ -388,8 +447,10 @@ func (f *InvoiceFilter) Rules() validation.Rules {
 
 // TestGuideSnippets keeps the validation guide's code compiling.
 func TestGuideSnippets(t *testing.T) {
-	var f InvoiceFilter
-	var reference string
+	var f PaymentForm
+	var filter InvoiceFilter
 	_ = rule.Field(&f.Reference, ogmrule.Any().Message("Enter a valid :attribute.")).Label("payment reference")
-	_ = rule.Field(&reference, rule.Message(ogmrule.Any(), "Check the :attribute."))
+	_ = rule.Field(&f.Reference, rule.Message(ogmrule.Any(), "Check the :attribute."))
+	errs, _ := validation.Validate(context.Background(), &filter)
+	_ = errs
 }

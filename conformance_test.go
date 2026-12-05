@@ -189,34 +189,18 @@ func TestConformanceGenerate(t *testing.T) {
 			if out.Error != "" || out.Warnings != nil {
 				t.Fatalf("case %q: Go returned %q; PHP %s", tc.ID, ref, phpResult(out))
 			}
-			// Ten digits leave nothing to chance: Go must equal PHP byte for byte.
-			if len(prefix) == 10 {
-				if render(ref, tc.Formatted) != out.Value {
-					t.Fatalf("case %q (prefix %q): Go returned %q, PHP returned %q",
-						tc.ID, prefix, render(ref, tc.Formatted), out.Value)
-				}
-				return
-			}
 
-			// A shorter prefix leaves random digits (mt_rand in PHP, crypto/rand in Go), so
-			// each answer must keep the prefix, pass the check digits, and use the format
-			// the case asks for.
-			phpRef, err := ogm.Parse(out.Value)
-			if err != nil {
-				t.Fatalf("case %q: PHP returned %q, which Go rejects: %v", tc.ID, out.Value, err)
-			}
-			for _, answer := range []struct {
-				name string
-				ref  ogm.OGM
-			}{{"Go", ref}, {"PHP", phpRef}} {
-				if !strings.HasPrefix(answer.ref.Digits(), prefix) {
-					t.Fatalf("case %q: %s returned %q, which does not start with the prefix %q",
-						tc.ID, answer.name, answer.ref, prefix)
-				}
-			}
-			if render(phpRef, tc.Formatted) != out.Value {
-				t.Fatalf("case %q: PHP wrote %q; Go writes the same reference as %q",
-					tc.ID, out.Value, render(phpRef, tc.Formatted))
+			// Both answers are judged without the package: the format the case asks
+			// for, 12 ASCII digits, the prefix, and check digits computed anew.
+			goDigits := assertReference(t, render(ref, tc.Formatted), prefix, tc.Formatted)
+			phpDigits := assertReference(t, out.Value, prefix, tc.Formatted)
+
+			// Ten digits leave nothing to chance: Go must equal PHP. A shorter prefix
+			// leaves random digits (mt_rand in PHP, crypto/rand in Go), so the two
+			// answers differ in them.
+			if len(prefix) == 10 && goDigits != phpDigits {
+				t.Fatalf("case %q (prefix %q): Go returned %q, PHP returned %q",
+					tc.ID, prefix, goDigits, phpDigits)
 			}
 		})
 	}

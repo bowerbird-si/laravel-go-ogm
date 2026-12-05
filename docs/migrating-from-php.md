@@ -8,8 +8,9 @@ $generator = new \Ruudvdd\OGM\Generator();
 $validator = new \Ruudvdd\OGM\Validator();
 ```
 
-PHP passes references around as strings. Go has a value type, `ogm.OGM`, that always holds a valid
-reference; its methods give the string you need.
+PHP passes references around as strings. Go has a value type, `ogm.OGM`, that holds a valid reference,
+or is the zero value when there is none (`ogm.OGM{}`, which prints as an empty string). Its methods
+give the string you need.
 
 ## Generating
 
@@ -22,7 +23,8 @@ reference; its methods give the string you need.
 | `$generator->generate(false, '1234567890')` | `ogm.GenerateWithPrefix("1234567890")`, the same as `ogm.FromBase("1234567890")` |
 | `TooMuchDigits` (prefix longer than ten) | `ogm.ErrPrefixTooLong` |
 | `InvalidArgumentException` (prefix of another type) | Doesn't compile: the prefix is a `string` |
-| A prefix with non-digits | `ogm.ErrInvalidPrefix` (PHP returns a value that is not a reference) |
+| A prefix of at most 10 characters with non-digits | `ogm.ErrInvalidPrefix`. PHP returns a string that is not a reference (`123456789x39`), or throws `TypeError` (`x234567890`) |
+| An overlong prefix with non-digits, as `1234567890x` | `ogm.ErrInvalidPrefix`. PHP throws `TooMuchDigits`: it checks the length first |
 
 Go reads the random digits from `crypto/rand`. It does not promise that two generated references
 differ: keep a unique index on the column that stores them.
@@ -33,6 +35,7 @@ differ: keep a unique index on the column that stores them.
 | --- | --- |
 | `$validator->isValid('+++090/9337/55493+++')` | `ogm.ValidStructured("+++090/9337/55493+++")` |
 | `$validator->digitsAreValid('090933755493')` | `ogm.ValidDigits("090933755493")` |
+| `$validator->digitsAreValid(123456789002)` (a number) | No counterpart: `ValidDigits` takes a string |
 | none | `ogm.Valid(s)`: any of the four forms, outer whitespace trimmed |
 | none | `ogm.Parse`, `ogm.ParseStructured`, `ogm.ParseDigits`: the value and an error that says why |
 
@@ -51,8 +54,8 @@ In four places PHP doesn't do what its README and tests describe, and Go does. E
 | `digitsAreValid('abcdefghij97')` | `true` ([#3](https://github.com/ruudvdd/ogm/issues/3)) | `ValidDigits` is `false`: it needs 12 ASCII digits |
 | `generate(false, '123456789x')` | `123456789x39` ([#4](https://github.com/ruudvdd/ogm/issues/4)) | `ErrInvalidPrefix` |
 
-The prefix check comes before the length check, so an 11-character prefix with a non-digit gives
-`ErrInvalidPrefix`, not `ErrPrefixTooLong`.
+Go checks the prefix's characters before its length, so an 11-character prefix with a non-digit gives
+`ErrInvalidPrefix`, where PHP throws `TooMuchDigits`.
 
 An integer prefix in PHP becomes a string in Go. Write it with the leading zeros you mean: `"0012"` and
 `"12"` are different prefixes.

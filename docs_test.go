@@ -28,12 +28,12 @@ func TestGuideSnippets(t *testing.T) {
 
 	// Getting started: generate, build from a base, parse.
 	ref := ogm.Generate()
-	fmt.Println(ref)
+	fmt.Println(ref) // +++XXX/XXXX/XXXXX+++, different digits each run
 	ref, err = ogm.FromBase("0909337554")
 	if err != nil {
 		log.Fatal(err)
 	}
-	fmt.Println(ref)
+	fmt.Println(ref) // +++090/9337/55493+++
 
 	ref, err = ogm.Parse("+++090/9337/55493+++")
 	switch {
@@ -42,12 +42,7 @@ func TestGuideSnippets(t *testing.T) {
 	case errors.Is(err, ogm.ErrChecksum):
 		// Shaped like a reference, but the check digits don't match the base.
 	default:
-		fmt.Println(ref.Digits())
-	}
-
-	// Home page: a prefix that is not digits.
-	if _, err := ogm.GenerateWithPrefix("2026"); errors.Is(err, ogm.ErrInvalidPrefix) {
-		// the prefix holds something other than ASCII digits
+		_ = ref.Digits()
 	}
 
 	// Getting started: a JSON field.

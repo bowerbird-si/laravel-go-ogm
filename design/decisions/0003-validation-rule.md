@@ -1,21 +1,26 @@
 # 3. One validation rule with three modes, and what it does with a typed field
 
-Date: 2026-12-04
+Date: 2026-12-04, revised 2026-12-05 after the release audit
 
 ## Context
 
 Laravel for Go's `validation.Rule` receives the bound Go value of a field, not the text the request
-carried. For a field typed `ogm.OGM`, the binder has already run `UnmarshalText`, which reads all
-four forms. Two things follow, checked against `go.laravel.com` v0.2.0:
+carried. For a field typed `ogm.OGM`, the binder has already run `UnmarshalText`, which reads all four
+forms. Two things follow, checked against `go.laravel.com` v0.2.0:
 
 - a rule cannot tell which form was submitted, so it cannot enforce `Structured` or `Digits` on a
   typed field;
-- the binder passes the text of a JSON number to `UnmarshalText`, so `{"ref": 123456789002}` binds
-  to a valid reference. `{"ref": 90933755493}` does not, because a number loses its leading zeros.
+- the binder passes the text of a JSON number to `UnmarshalText`, so `{"ref": 123456789002}` binds to
+  a valid reference.
 
-When a struct is validated without a request, the framework maps a zero `time.Time` and
-`date.Date` to "empty", but not the zero value of another type, so `rule.Required` passes a zero
-`ogm.OGM`.
+A rule could look the submitted value up in `field.Input()`, but `field.Path` joins the keys with
+dots, and a key may contain a dot. The first version did that, and the release audit showed both
+mistakes: with a map key `invoice.2026`, a JSON number passed into a typed field, and an unrelated
+input key `item.reference` holding a number made a valid string field fail. There is no public way to
+find the exact submitted value of a field.
+
+When a struct is validated without a request, the framework maps a zero `time.Time` and `date.Date`
+to "empty", but not the zero value of another type, so `rule.Required` passes a zero `ogm.OGM`.
 
 PHP's package has no validation rule; this is the Laravel idiom for its two validators.
 
@@ -24,19 +29,24 @@ PHP's package has no validation rule; this is the Laravel idiom for its two vali
 - `ogmrule.Rule` is one comparable type with three constructors: `Any` (what `Parse` reads),
   `Structured` and `Digits`. `Message` replaces the text. The rule is not implicit: a missing or
   blank field is left to `rule.Required`, like the framework's own rules.
-- A string (or a named string type) is checked with the mode's parser.
-- A value typed `ogm.OGM` passes `Any` when it is not zero and the request sent text for it. It
-  fails `Structured` and `Digits`, whatever it holds. Numbers, booleans, lists and maps fail.
-- The package doc and the guide say to bind the field as a string when the form matters.
+- A string (or a named string type) is checked with the mode's parser. Numbers, booleans, lists and
+  maps fail. The rule never looks at other input.
+- In a request, every rule fails a value typed `ogm.OGM`. The package doc and the guide say to bind
+  the reference as a string in a form.
+- Without a request, where the value was set in code, `Any` accepts a typed value that holds a
+  reference and rejects the zero value. `Structured` and `Digits` reject a typed value there too.
+  "Without a request" is `len(field.Input()) == 0`.
 
 ## Consequences
 
-- A JSON number never becomes a reference through a form, in any mode.
-- `ogmrule.Structured()` on a typed field fails every request. That is loud on purpose: a rule that
-  silently did less than its name says is worse.
-- The check for text looks the submitted value up in `field.Input()`, the only public way to see
-  what the request carried.
-- `rule.Required` alone still passes a zero `ogm.OGM` without a request; `ogmrule.Any()` catches
-  it. The gap is reported to the framework:
-  [laravel/go-framework#461](https://github.com/laravel/go-framework/issues/461).
+- A JSON number never becomes a reference through a form field that has one of these rules.
+- `ogmrule.Structured()` and `ogmrule.Digits()` on a typed field fail every time, and so does `Any`
+  in a request. That is loud on purpose: a rule that silently did less than its name says is worse.
+- A form that wants a typed field leaves the rule off: the binder then rejects malformed text with its
+  own type-mismatch message, but it does accept a JSON number.
+- `rule.Required` alone still passes a zero `ogm.OGM` without a request; `ogmrule.Any()` catches it.
+  The gaps are reported to the framework:
+  [laravel/go-framework#461](https://github.com/laravel/go-framework/issues/461) and
+  [laravel/go-framework#470](https://github.com/laravel/go-framework/issues/470), the missing exact
+  lookup of a field's submitted value.
 - The three default messages are part of the contract: changing one is a breaking change.

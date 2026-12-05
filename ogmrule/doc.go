@@ -12,9 +12,9 @@
 //		)
 //	}
 //
-// Bind the field as a string (or *string, or validation.Sometimes[string]).
-// A field typed ogm.OGM is bound leniently from any accepted form before rules
-// run, so Structured and Digits reject typed ogm.OGM values.
+// Bind the field as a string (or *string, or validation.Sometimes[string]). In
+// a request, every rule fails a field typed ogm.OGM: the binder has already
+// read its text, in any of the four forms, before a rule runs.
 //
 // Community package, not affiliated with Laravel.
 package ogmrule

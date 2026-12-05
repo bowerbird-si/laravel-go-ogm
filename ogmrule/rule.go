@@ -3,23 +3,21 @@ package ogmrule
 import (
 	"context"
 	"reflect"
-	"strconv"
-	"strings"
 
 	"github.com/bowerbird-si/laravel-go-ogm"
 	"go.laravel.com/validation"
 )
 
-// mode selects which representations a Rule accepts.
+// mode selects which forms a Rule accepts.
 type mode uint8
 
 const (
-	modeAny        mode = iota // zero value: every form ogm.Parse accepts
+	modeAny        mode = iota // zero value: every form ogm.Parse reads
 	modeStructured             // only +++XXX/XXXX/XXXXX+++ or ***XXX/XXXX/XXXXX***
-	modeDigits                 // only 12 plain digits
+	modeDigits                 // only 12 digits
 )
 
-// Default messages for each mode. Placeholders such as :attribute expand.
+// The default message of each mode. Placeholders such as :attribute expand.
 const (
 	anyMessage        = "The :attribute field must be a valid structured payment reference (OGM)."
 	structuredMessage = "The :attribute field must be a structured payment reference like +++123/4567/89002+++."
@@ -29,14 +27,16 @@ const (
 // Rule is a Laravel for Go validation rule that checks a Belgian structured
 // payment reference (OGM/VCS). The zero value is the same as Any.
 //
-// Like the framework's built-in rules, Rule skips a field that is missing,
-// null, or blank; add rule.Required when the field must be sent.
+// The field is a string, a *string, a validation.Sometimes[string] or a named
+// string type. As for the framework's own rules, a field that is missing, null
+// or blank is skipped: add rule.Required when it must be sent.
 //
-// Bind the field as a string (or *string, or validation.Sometimes[string]):
-// numbers, booleans, lists, and other types fail, because a JSON number loses
-// leading zeros. A field typed ogm.OGM passes Any when it holds a reference
-// that was submitted as text, and fails Structured and Digits, since binding
-// has already removed the form it was submitted in.
+// A field typed ogm.OGM is read by the binder before any rule runs, and the
+// binder reads all four forms. A rule cannot see which form was sent, or
+// whether the request sent a number rather than text. So in a request, every
+// rule fails a field typed ogm.OGM. Bind the reference as a string in a form.
+// Without a request, Any accepts a typed field that holds a reference; see
+// checkBound.
 type Rule struct {
 	mode    mode
 	message string
@@ -44,23 +44,24 @@ type Rule struct {
 
 var _ validation.Rule = Rule{}
 
-// Any returns a Rule that accepts every form ogm.Parse accepts:
-// +++XXX/XXXX/XXXXX+++, ***XXX/XXXX/XXXXX***, XXX/XXXX/XXXXX, and 12 plain
-// digits, with surrounding ASCII whitespace allowed.
+// Any returns a Rule that accepts every form ogm.Parse reads:
+// +++XXX/XXXX/XXXXX+++, ***XXX/XXXX/XXXXX***, XXX/XXXX/XXXXX and 12 digits,
+// with whitespace around them.
 //
 // Its message is "The :attribute field must be a valid structured payment
 // reference (OGM).".
 func Any() Rule { return Rule{mode: modeAny} }
 
 // Structured returns a Rule that accepts only +++XXX/XXXX/XXXXX+++ or
-// ***XXX/XXXX/XXXXX***, exactly, like PHP's Validator::isValid.
+// ***XXX/XXXX/XXXXX***, exactly. It applies PHP's Validator::isValid to a form
+// field.
 //
 // Its message is "The :attribute field must be a structured payment reference
 // like +++123/4567/89002+++.".
 func Structured() Rule { return Rule{mode: modeStructured} }
 
-// Digits returns a Rule that accepts only 12 plain digits, like PHP's
-// Validator::digitsAreValid.
+// Digits returns a Rule that accepts only 12 digits. It applies PHP's
+// Validator::digitsAreValid to a form field.
 //
 // Its message is "The :attribute field must be a 12-digit structured payment
 // reference.".
@@ -74,15 +75,16 @@ func (r Rule) Message(text string) Rule {
 }
 
 // Validate checks field against r. It returns nil, or a *validation.Failure
-// with Rule "ogm"; it never returns another error.
+// whose Rule is "ogm". It returns no other error.
 func (r Rule) Validate(ctx context.Context, field validation.Field) error {
-	if !r.check(field) {
-		return &validation.Failure{Rule: "ogm", Message: r.text()}
+	if r.check(field) {
+		return nil
 	}
-	return nil
+	return &validation.Failure{Rule: "ogm", Message: r.text()}
 }
 
 func (r Rule) check(field validation.Field) bool {
+	var bound ogm.OGM
 	switch value := field.Value.(type) {
 	case nil:
 		return false
@@ -90,16 +92,28 @@ func (r Rule) check(field validation.Field) bool {
 		if value == nil {
 			return false
 		}
-		return r.checkBound(*value, field)
+		bound = *value
 	case ogm.OGM:
-		return r.checkBound(value, field)
+		bound = value
+	default:
+		return r.checkText(field.Value)
 	}
+	return r.checkBound(bound, field)
+}
 
-	value := reflect.ValueOf(field.Value)
-	if value.Kind() != reflect.String {
-		return false
+// checkText checks a value that holds text.
+func (r Rule) checkText(value any) bool {
+	var text string
+	switch value := value.(type) {
+	case string:
+		text = value
+	default:
+		typed := reflect.ValueOf(value)
+		if typed.Kind() != reflect.String {
+			return false
+		}
+		text = typed.String()
 	}
-	text := value.String()
 
 	var err error
 	switch r.mode {
@@ -113,15 +127,15 @@ func (r Rule) check(field validation.Field) bool {
 	return err == nil
 }
 
-// checkBound checks a field that holds an ogm.OGM. Binding already ran
-// ogm.Parse on the submitted text, so only Any can accept it, and only when the
-// request sent text: a JSON number reads as digits before the leading zeros
-// are lost.
+// checkBound checks a field that holds an ogm.OGM. Binding has already read the
+// text with ogm.Parse, which takes all four forms, and it hands a JSON number
+// to ogm.OGM as digits. A rule cannot tell either from the bound value, and
+// Field.Path does not locate the submitted value exactly (a key may contain a
+// dot). So only Any accepts a typed value, and only where no request was sent:
+// then the value was set in code. There it must hold a reference, because
+// rule.Required alone passes a zero ogm.OGM.
 func (r Rule) checkBound(value ogm.OGM, field validation.Field) bool {
-	if r.mode != modeAny || value.IsZero() {
-		return false
-	}
-	return !nonTextInput(field.Input(), field.Path)
+	return r.mode == modeAny && !value.IsZero() && len(field.Input()) == 0
 }
 
 func (r Rule) text() string {
@@ -135,35 +149,5 @@ func (r Rule) text() string {
 		return digitsMessage
 	default:
 		return anyMessage
-	}
-}
-
-// nonTextInput reports whether the request sent anything other than text for
-// the field at path. It returns false when the input has nothing there, as
-// when a struct is validated without a request. A path can also name one key
-// that contains a dot, so both spellings are checked: a string under one must
-// not hide a number under the other.
-func nonTextInput(input any, path string) bool {
-	head, rest, nested := strings.Cut(path, ".")
-	switch node := input.(type) {
-	case map[string]any:
-		if sent := node[path]; sent != nil {
-			if _, isText := sent.(string); !isText {
-				return true
-			}
-		}
-		return nested && nonTextInput(node[head], rest)
-	case []any:
-		index, err := strconv.Atoi(head)
-		if err != nil || index < 0 || index >= len(node) {
-			return false
-		}
-		if nested {
-			return nonTextInput(node[index], rest)
-		}
-		_, isText := node[index].(string)
-		return node[index] != nil && !isText
-	default:
-		return false
 	}
 }

@@ -27,7 +27,8 @@ status = "covered"
 core = true
 tests = [
   "conformance_test.go::TestConformanceGenerate",
-  "ogm_test.go::TestGenerateAndPrefix",
+  "ogm_test.go::TestGenerate",
+  "generate_internal_test.go::TestGenerateUsesEveryAcceptedByteAndDropsTheRest",
   "testdata/conformance/cases/generate.json#generate-plain-10-digits",
   "testdata/conformance/cases/generate.json#generate-plain-no-prefix",
 ]
@@ -39,6 +40,7 @@ status = "covered"
 core = true
 tests = [
   "conformance_test.go::TestConformanceGenerate",
+  "ogm_test.go::TestGenerate",
   "ogm_test.go::TestFormattingAndZeroValue",
   "testdata/conformance/cases/generate.json#generate-formatted-10-digits",
   "testdata/conformance/cases/generate.json#generate-formatted-no-prefix",
@@ -51,7 +53,7 @@ status = "covered"
 core = true
 tests = [
   "conformance_test.go::TestConformanceGenerate",
-  "ogm_test.go::TestGenerateAndPrefix",
+  "ogm_test.go::TestGenerateWithPrefix",
   "testdata/conformance/cases/generate.json#generate-plain-short-leading-zero-prefix",
   "testdata/conformance/cases/generate.json#generate-formatted-short-leading-zero-prefix",
 ]
@@ -63,7 +65,7 @@ status = "covered"
 core = true
 tests = [
   "conformance_test.go::TestConformanceGenerate",
-  "ogm_test.go::TestGenerateAndPrefix",
+  "ogm_test.go::TestGenerateWithPrefix",
   "testdata/conformance/cases/generate.json#generate-error-too-many-digits",
 ]
 
@@ -72,10 +74,10 @@ id = "ogm.generate.prefix_type"
 upstream = "Generator::guardInputType (non-string/int/null or non-digit prefix)"
 status = "diverged"
 core = true
-reason = "Go's string parameter enforces text input at compile time, and non-ASCII-digit prefixes return ErrInvalidPrefix (checked before ErrPrefixTooLong) instead of PHP's % coercion warnings or TypeError."
+reason = "Go's string parameter enforces text input at compile time, and a prefix with any byte but an ASCII digit returns ErrInvalidPrefix, checked before ErrPrefixTooLong. PHP checks the length first (TooMuchDigits), then does arithmetic on the prefix: it returns a string that is not a reference (123456789x39, -123456789-39) or throws TypeError. PHP also accepts an integer prefix."
 tests = [
   "conformance_test.go::TestConformanceGenerate",
-  "ogm_test.go::TestGenerateAndPrefix",
+  "ogm_test.go::TestGenerateWithPrefix",
   "testdata/conformance/cases/generate.json#generate-prefix-trailing-non-digit-php-quirk",
   "testdata/conformance/cases/generate.json#generate-prefix-leading-non-digit-php-quirk",
   "testdata/conformance/cases/generate.json#generate-error-too-long-non-digit-prefix",
@@ -104,7 +106,7 @@ id = "ogm.validate.digits"
 upstream = "Validator::digitsAreValid($number)"
 status = "diverged"
 core = true
-reason = "Strictly requires 12 ASCII digits, fixing PHP's (int) cast coercion that accepts non-digit strings like abcdefghij97."
+reason = "Go requires a string of exactly 12 ASCII digits. PHP casts the text to an integer, so non-digit strings such as abcdefghij97 and 00000000011x pass, and PHP also accepts an integer or a float: digitsAreValid(123456789002) is true."
 tests = [
   "conformance_test.go::TestConformanceValidate",
   "ogm_test.go::TestParseDigits",

@@ -4,7 +4,7 @@ install = "go get github.com/bowerbird-si/laravel-go-ogm@main"
 
 [[feature]]
 title = "One value type"
-text = "An `ogm.OGM` always holds a valid reference, and prints it as `+++…+++`, `***…***`, slashes only or 12 digits."
+text = "An `ogm.OGM` holds a valid reference, or is the zero value when there is none. It prints a reference as `+++…+++`, `***…***`, slashes only or 12 digits."
 
 [[feature]]
 title = "Parse every common form"
@@ -48,10 +48,11 @@ title = "Generate with a prefix"
 text = "The prefix must be ASCII digits, at most ten. Store references under a unique index."
 lang = "go"
 code = '''
-ref, err := ogm.GenerateWithPrefix("2026") // +++202/6xxx/xxxxx+++
-if errors.Is(err, ogm.ErrInvalidPrefix) {
-	// the prefix holds something other than ASCII digits
+ref, err := ogm.GenerateWithPrefix("2026") // +++202/6xxx/xxxxx+++: the rest is random
+if err != nil {
+	log.Fatal(err)
 }
+fmt.Println(len(ref.Digits()), strings.HasPrefix(ref.Digits(), "2026")) // 12 true
 '''
 
 [[example]]

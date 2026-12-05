@@ -18,8 +18,6 @@ go get github.com/bowerbird-si/laravel-go-ogm@main
 package ogm_test
 
 import (
-	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 
@@ -77,8 +75,9 @@ Every ability is listed in [`parity.toml`](parity.toml), with the tests that cov
 
 ## Differences from PHP
 
-Each difference is a `diverged` row in [`parity.toml`](parity.toml), and the conformance tests compare
-Go's answer with PHP's for every case. The reasons are in
+Each difference is a `diverged` row in [`parity.toml`](parity.toml). The conformance tests compare
+Go's answer with PHP's for every case whose answer is fixed; where digits are random, they check the
+prefix, the format and the check digits of both answers. The reasons are in
 [`design/decisions/0001-stricter-than-php.md`](design/decisions/0001-stricter-than-php.md).
 
 - **Asterisks.** PHP's `Validator::isValid` rejects `***090/9337/55493***`, although the PHP README
@@ -89,10 +88,13 @@ Go's answer with PHP's for every case. The reasons are in
   purpose; the strict functions don't.) Reported upstream:
   [ruudvdd/ogm#2](https://github.com/ruudvdd/ogm/issues/2).
 - **Non-digits in the 12 digits.** PHP's `Validator::digitsAreValid` casts the text to an integer, so
-  `abcdefghij97`, `00000000011x` and `0x1234567997` pass. Go's `ValidDigits` requires exactly 12 ASCII
-  digits. Reported upstream: [ruudvdd/ogm#3](https://github.com/ruudvdd/ogm/issues/3).
-- **Non-digits in the prefix.** PHP's `Generator::generate` checks only the prefix's length, then does
-  arithmetic on it: the prefix `123456789x` gives `123456789x39`, and `-5` gives `-533713205-96`. Go's
+  `abcdefghij97`, `00000000011x` and `0x1234567997` pass. It also takes a number: `digitsAreValid(123456789002)`
+  is `true`. Go's `ValidDigits` takes a string and requires exactly 12 ASCII digits.
+  Reported upstream: [ruudvdd/ogm#3](https://github.com/ruudvdd/ogm/issues/3).
+- **Non-digits in the prefix.** PHP's `Generator::generate` checks the prefix's length, then does
+  arithmetic on whatever it holds. A prefix of at most 10 characters that is not all digits gives a
+  string that is not a reference, such as `123456789x39` (with a warning) or `-123456789-39` (without
+  one), or a `TypeError`, as `x234567890` does. A longer prefix throws `TooMuchDigits` first. Go's
   `GenerateWithPrefix` returns `ErrInvalidPrefix` for a prefix with any byte other than an ASCII digit.
   It checks that before the length, so an 11-character prefix with a letter in it is `ErrInvalidPrefix`,
   not `ErrPrefixTooLong`. Reported upstream: [ruudvdd/ogm#4](https://github.com/ruudvdd/ogm/issues/4).
@@ -123,7 +125,7 @@ validation rules. The [guide](docs/index.md) covers
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-24 tests · 55 PHP fixtures (counted by `kit readme`)
+31 tests · 55 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 ## Contributing

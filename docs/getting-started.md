@@ -99,8 +99,15 @@ A wrong shape is always `ErrSyntax`, even when the check digits are also wrong. 
 the zero value. Error messages never contain the input, so logging one doesn't log an invoice's
 reference.
 
-`Valid`, `ValidStructured` and `ValidDigits` answer the same questions with a `bool`. `MustParse` panics
-on an error; use it for constants and tests.
+`Valid`, `ValidStructured` and `ValidDigits` answer the same questions with a `bool`.
+
+`MustParse` calls `Parse` and panics on an error. Use it to initialize a variable with a reference you
+know when you write the code, and in tests. Its panic message contains the input, so don't give it text
+that comes from a request. It cannot initialize a `const`.
+
+```go
+var example = ogm.MustParse("+++090/9337/55493+++")
+```
 
 ## JSON and text
 

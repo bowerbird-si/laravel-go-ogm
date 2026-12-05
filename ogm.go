@@ -8,8 +8,8 @@ import (
 	"fmt"
 )
 
-// Sentinel errors returned by parsing and generation functions. Callers should
-// inspect errors with errors.Is. Error messages never echo the input value.
+// Sentinel errors returned by parsing and generation functions. Check them with
+// errors.Is. None of their messages contains the input.
 var (
 	// ErrSyntax reports an input that does not match an accepted OGM/VCS shape,
 	// has the wrong length, or contains non-ASCII-digit characters where digits
@@ -30,13 +30,16 @@ var (
 	ErrPrefixTooLong = errors.New("ogm: prefix longer than 10 digits")
 )
 
-// OGM is a Belgian structured payment reference (OGM/VCS): ten base ASCII
-// digits followed by two mod-97 check digits (where remainder 0 is encoded as
-// 97).
+// OGM is a Belgian structured payment reference (OGM/VCS): ten base digits and
+// two check digits, the base modulo 97, written 97 when the remainder is 0.
 //
-// Every non-zero OGM is valid by construction. The zero value OGM{} represents
-// the absence of a reference; see IsZero. OGM values are comparable with ==,
-// safe to copy, and safe for concurrent use.
+// Every OGM other than the zero value holds a valid reference. The zero value,
+// OGM{}, means that there is no reference; IsZero reports it.
+//
+// OGM compares with == and copies by value. Its methods only read the value, so
+// copies can be used from several goroutines at once. UnmarshalText and Scan
+// write into the variable they are called on: don't run them on one variable
+// from two goroutines at once.
 type OGM struct {
 	digits [12]byte
 }
@@ -49,100 +52,69 @@ var (
 	_ driver.Valuer            = OGM{}
 )
 
-// Parse parses a Belgian structured payment reference in any of the four common
-// representations after stripping leading and trailing ASCII whitespace
-// (' ', '\t', '\n', '\f', '\r'; vertical tab '\v' and Unicode whitespace are
-// not stripped):
+// text is what the parsers read: a string, or the bytes of UnmarshalText and
+// Scan, without copying them to a string first.
+type text interface {
+	~string | ~[]byte
+}
+
+// Parse parses a Belgian structured payment reference written in any of the
+// four common forms, after removing leading and trailing ASCII whitespace
+// (space, tab, newline, form feed and carriage return; a vertical tab and
+// Unicode whitespace are not removed):
 //
 //   - +++XXX/XXXX/XXXXX+++
 //   - ***XXX/XXXX/XXXXX***
 //   - XXX/XXXX/XXXXX
-//   - XXXXXXXXXXXX (12 ASCII digits)
+//   - XXXXXXXXXXXX (12 digits)
 //
-// Mixed delimiters (such as +++...***), internal whitespace, non-ASCII digits,
-// and empty strings return ErrSyntax. Well-formed inputs with invalid check
-// digits return ErrChecksum.
+// Mixed delimiters (such as +++...***), whitespace inside the reference,
+// non-ASCII digits, the empty string and a wrong check digit are rejected:
+// ErrSyntax for the shape, ErrChecksum for the check digits.
 func Parse(s string) (OGM, error) {
-	s = trimASCIIWhitespace(s)
-	switch len(s) {
-	case 20:
-		return ParseStructured(s)
-	case 14:
-		return parseSlashed(s)
-	case 12:
-		return ParseDigits(s)
-	default:
-		return OGM{}, ErrSyntax
-	}
+	return parse(s)
 }
 
-// ParseStructured parses a strictly formatted reference in either
-// +++XXX/XXXX/XXXXX+++ or ***XXX/XXXX/XXXXX*** form (exact 20 bytes, no
-// leading or trailing whitespace, no mixed delimiters).
+// ParseStructured parses a reference in one of the two delimited forms,
+// +++XXX/XXXX/XXXXX+++ or ***XXX/XXXX/XXXXX***, and nothing else: no whitespace
+// around it, no mixed delimiters, exactly 20 bytes.
 //
-// Equivalent to PHP's Ruudvdd\OGM\Validator::isValid, while accepting
-// ***...*** delimiters and rejecting trailing newlines.
+// It is the equivalent of PHP's Validator::isValid, which rejects the second
+// form and accepts a trailing newline.
 func ParseStructured(s string) (OGM, error) {
-	if len(s) != 20 {
-		return OGM{}, ErrSyntax
-	}
-	plus := s[0] == '+' && s[1] == '+' && s[2] == '+' && s[17] == '+' && s[18] == '+' && s[19] == '+'
-	star := s[0] == '*' && s[1] == '*' && s[2] == '*' && s[17] == '*' && s[18] == '*' && s[19] == '*'
-	if (!plus && !star) || s[6] != '/' || s[11] != '/' {
-		return OGM{}, ErrSyntax
-	}
-	var raw [12]byte
-	copy(raw[0:3], s[3:6])
-	copy(raw[3:7], s[7:11])
-	copy(raw[7:12], s[12:17])
-	return validateDigits(raw)
+	return parseStructured(s)
 }
 
-func parseSlashed(s string) (OGM, error) {
-	if len(s) != 14 || s[3] != '/' || s[8] != '/' {
-		return OGM{}, ErrSyntax
-	}
-	var raw [12]byte
-	copy(raw[0:3], s[0:3])
-	copy(raw[3:7], s[4:8])
-	copy(raw[7:12], s[9:14])
-	return validateDigits(raw)
-}
-
-// ParseDigits parses a strictly formatted 12-digit reference (exact 12 ASCII
-// digits, no whitespace or separators).
+// ParseDigits parses 12 digits, and nothing else.
 //
-// Equivalent to PHP's Ruudvdd\OGM\Validator::digitsAreValid, without PHP's
-// integer-coercion acceptance of non-digit characters.
+// It is the equivalent of PHP's Validator::digitsAreValid, which also accepts
+// strings such as abcdefghij97 and numbers.
 func ParseDigits(s string) (OGM, error) {
-	if len(s) != 12 {
-		return OGM{}, ErrSyntax
-	}
-	var raw [12]byte
-	copy(raw[:], s)
-	return validateDigits(raw)
+	return parseDigits(s)
 }
 
-// FromBase constructs an OGM deterministically from exactly 10 ASCII base
-// digits, computing and appending the two mod-97 check digits (with remainder
-// 0 encoded as 97).
+// FromBase returns the reference with the given base: exactly 10 digits. It
+// computes the two check digits. The result is the same as
+// GenerateWithPrefix(base), without randomness.
 func FromBase(base string) (OGM, error) {
 	if len(base) != 10 {
 		return OGM{}, ErrSyntax
 	}
 	var digits [12]byte
 	for i := range 10 {
-		if !isASCIIDigit(base[i]) {
+		if !isDigit(base[i]) {
 			return OGM{}, ErrSyntax
 		}
 		digits[i] = base[i]
 	}
-	digits[10], digits[11] = computeCheckDigits(digits[:10])
+	digits[10], digits[11] = checkDigits(digits)
 	return OGM{digits: digits}, nil
 }
 
-// MustParse calls Parse(s) and panics if it returns an error. It is intended
-// for package-level constants, examples, and tests.
+// MustParse calls Parse(s) and panics if it returns an error. The panic message
+// contains s. Use it to initialize a variable with a reference known at write
+// time, and in tests and examples: not for text that comes from a request, and
+// not for a const, which it cannot initialize.
 func MustParse(s string) OGM {
 	v, err := Parse(s)
 	if err != nil {
@@ -151,44 +123,139 @@ func MustParse(s string) OGM {
 	return v
 }
 
-// Generate creates a new random OGM with 10 uniformly distributed digits from
-// crypto/rand followed by two mod-97 check digits.
+// Generate returns a new reference whose ten base digits are random and
+// uniformly distributed, taken from crypto/rand.
 //
-// Equivalent to PHP's Ruudvdd\OGM\Generator::generate(false) (call .String()
-// for the formatted +++XXX/XXXX/XXXXX+++ form).
+// It is the equivalent of PHP's Generator::generate(false); String gives the
+// formatted output of Generator::generate(true).
 //
-// Generate does not guarantee uniqueness across calls; store generated
-// references under a unique database index when uniqueness is required.
+// Generate does not guarantee that two references differ. Store references
+// under a unique index and generate again when an insert conflicts.
 func Generate() OGM {
-	v, err := generateWithRand("", rand.Read)
+	v, err := generate("", rand.Read)
 	if err != nil {
-		// Unreachable: prefix is empty and crypto/rand.Read cannot fail in Go 1.24+.
+		// Unreachable: the prefix is empty, and crypto/rand.Read never returns
+		// an error.
 		panic(err)
 	}
 	return v
 }
 
-// GenerateWithPrefix creates a new OGM starting with prefix (0 to 10 ASCII
-// digits), filling the remaining base digits uniformly from crypto/rand, and
-// appending the two mod-97 check digits.
+// GenerateWithPrefix returns a new reference whose base starts with prefix and
+// whose other digits are random and uniformly distributed, taken from
+// crypto/rand, followed by the two check digits.
 //
-// Equivalent to PHP's Ruudvdd\OGM\Generator::generate($formatted, $prefix).
-// Passing "" behaves like Generate(); passing 10 ASCII digits produces the
-// same deterministic result as FromBase(prefix).
+// It is the equivalent of PHP's Generator::generate($formatted, $prefix). An
+// empty prefix is the same as Generate. A prefix of 10 digits leaves nothing
+// random: the result is FromBase(prefix).
 //
-// Non-ASCII-digit prefixes return ErrInvalidPrefix (checked before length);
-// prefixes of more than 10 ASCII digits return ErrPrefixTooLong.
+// A prefix with any byte but an ASCII digit gives ErrInvalidPrefix. A prefix
+// longer than 10 digits gives ErrPrefixTooLong. The digits are checked first,
+// so a prefix of 11 characters with a letter in it is ErrInvalidPrefix.
 //
-// GenerateWithPrefix does not guarantee uniqueness across calls (for example,
-// a 6-digit prefix leaves only 10,000 possible references); enforce uniqueness
-// in storage when required.
+// GenerateWithPrefix does not guarantee that two references differ, and a long
+// prefix leaves few possible references: after 6 digits, 10,000 remain. Enforce
+// uniqueness in storage.
 func GenerateWithPrefix(prefix string) (OGM, error) {
-	return generateWithRand(prefix, rand.Read)
+	return generate(prefix, rand.Read)
 }
 
-func generateWithRand(prefix string, readRand func([]byte) (int, error)) (OGM, error) {
+// Valid reports whether Parse accepts s.
+func Valid(s string) bool {
+	_, err := parse(s)
+	return err == nil
+}
+
+// ValidStructured reports whether ParseStructured accepts s.
+func ValidStructured(s string) bool {
+	_, err := parseStructured(s)
+	return err == nil
+}
+
+// ValidDigits reports whether ParseDigits accepts s.
+func ValidDigits(s string) bool {
+	_, err := parseDigits(s)
+	return err == nil
+}
+
+func parse[T text](s T) (OGM, error) {
+	s = trimWhitespace(s)
+	switch len(s) {
+	case 20:
+		return parseStructured(s)
+	case 14:
+		if s[3] != '/' || s[8] != '/' {
+			return OGM{}, ErrSyntax
+		}
+		var raw [12]byte
+		copy(raw[0:3], s[0:3])
+		copy(raw[3:7], s[4:8])
+		copy(raw[7:12], s[9:14])
+		return validate(raw)
+	case 12:
+		return parseDigits(s)
+	default:
+		return OGM{}, ErrSyntax
+	}
+}
+
+func parseStructured[T text](s T) (OGM, error) {
+	if len(s) != 20 || s[6] != '/' || s[11] != '/' {
+		return OGM{}, ErrSyntax
+	}
+	mark := s[0]
+	if (mark != '+' && mark != '*') || s[1] != mark || s[2] != mark ||
+		s[17] != mark || s[18] != mark || s[19] != mark {
+		return OGM{}, ErrSyntax
+	}
+	var raw [12]byte
+	copy(raw[0:3], s[3:6])
+	copy(raw[3:7], s[7:11])
+	copy(raw[7:12], s[12:17])
+	return validate(raw)
+}
+
+func parseDigits[T text](s T) (OGM, error) {
+	if len(s) != 12 {
+		return OGM{}, ErrSyntax
+	}
+	var raw [12]byte
+	copy(raw[:], s)
+	return validate(raw)
+}
+
+// validate checks that raw holds 12 digits whose last two are the check digits
+// of the first ten.
+func validate(raw [12]byte) (OGM, error) {
+	for _, b := range raw {
+		if !isDigit(b) {
+			return OGM{}, ErrSyntax
+		}
+	}
+	if c0, c1 := checkDigits(raw); raw[10] != c0 || raw[11] != c1 {
+		return OGM{}, ErrChecksum
+	}
+	return OGM{digits: raw}, nil
+}
+
+// checkDigits returns the two check digits of the first ten bytes of a
+// reference: that number modulo 97, written 97 when the remainder is 0.
+func checkDigits(digits [12]byte) (byte, byte) {
+	var n uint64
+	for _, b := range digits[:10] {
+		n = n*10 + uint64(b-'0')
+	}
+	if rest := n % 97; rest != 0 {
+		return '0' + byte(rest/10), '0' + byte(rest%10)
+	}
+	return '9', '7'
+}
+
+// generate is Generate and GenerateWithPrefix, with the source of random bytes
+// as a parameter so tests can supply one.
+func generate(prefix string, random func([]byte) (int, error)) (OGM, error) {
 	for i := range len(prefix) {
-		if !isASCIIDigit(prefix[i]) {
+		if !isDigit(prefix[i]) {
 			return OGM{}, ErrInvalidPrefix
 		}
 	}
@@ -198,90 +265,61 @@ func generateWithRand(prefix string, readRand func([]byte) (int, error)) (OGM, e
 
 	var digits [12]byte
 	n := copy(digits[:], prefix)
-	if n < 10 {
-		var buf [32]byte
-		for n < 10 {
-			k, err := readRand(buf[:])
-			if err != nil {
-				return OGM{}, err
-			}
-			for i := range k {
-				if buf[i] < 250 {
-					digits[n] = '0' + buf[i]%10
-					n++
-					if n == 10 {
-						break
-					}
+	// Each random byte below 250 gives one digit, byte modulo 10. The other
+	// six values are dropped, so that each digit stays as likely as the others.
+	var buf [32]byte
+	for n < 10 {
+		k, err := random(buf[:])
+		if err != nil {
+			return OGM{}, err
+		}
+		for _, b := range buf[:k] {
+			if b < 250 {
+				digits[n] = '0' + b%10
+				if n++; n == 10 {
+					break
 				}
 			}
 		}
 	}
-	digits[10], digits[11] = computeCheckDigits(digits[:10])
+	digits[10], digits[11] = checkDigits(digits)
 	return OGM{digits: digits}, nil
 }
 
-// Valid reports whether s is accepted by Parse.
-func Valid(s string) bool {
-	_, err := Parse(s)
-	return err == nil
-}
-
-// ValidStructured reports whether s is accepted by ParseStructured.
-//
-// Equivalent to PHP's Ruudvdd\OGM\Validator::isValid (with the *** delimiter
-// bug and trailing-newline quirk fixed).
-func ValidStructured(s string) bool {
-	_, err := ParseStructured(s)
-	return err == nil
-}
-
-// ValidDigits reports whether s is accepted by ParseDigits.
-//
-// Equivalent to PHP's Ruudvdd\OGM\Validator::digitsAreValid (without PHP's
-// integer-coercion acceptance of non-digit strings).
-func ValidDigits(s string) bool {
-	_, err := ParseDigits(s)
-	return err == nil
-}
-
-// IsZero reports whether o is the zero value OGM{}.
+// IsZero reports whether o is the zero value, OGM{}.
 func (o OGM) IsZero() bool {
-	return o == (OGM{})
+	return o == OGM{}
 }
 
-// String formats o as +++XXX/XXXX/XXXXX+++, or returns "" for the zero value.
+// String returns o as +++XXX/XXXX/XXXXX+++. The zero value is an empty string.
 //
-// Equivalent to the formatted output of PHP's Ruudvdd\OGM\Generator::generate(true).
+// It is the form of PHP's Generator::generate(true).
 func (o OGM) String() string {
-	if o.IsZero() {
-		return ""
-	}
-	return o.formatDelimited('+')
+	return o.delimited('+')
 }
 
-// Asterisks formats o as ***XXX/XXXX/XXXXX***, or returns "" for the zero value.
+// Asterisks returns o as ***XXX/XXXX/XXXXX***. The zero value is an empty string.
 func (o OGM) Asterisks() string {
-	if o.IsZero() {
-		return ""
-	}
-	return o.formatDelimited('*')
+	return o.delimited('*')
 }
 
-// Slashed formats o as XXX/XXXX/XXXXX, or returns "" for the zero value.
+// Slashed returns o as XXX/XXXX/XXXXX. The zero value is an empty string.
 func (o OGM) Slashed() string {
 	if o.IsZero() {
 		return ""
 	}
-	var buf [14]byte
-	copy(buf[0:3], o.digits[0:3])
-	buf[3] = '/'
-	copy(buf[4:8], o.digits[3:7])
-	buf[8] = '/'
-	copy(buf[9:14], o.digits[7:12])
-	return string(buf[:])
+	var b [14]byte
+	copy(b[0:3], o.digits[0:3])
+	b[3] = '/'
+	copy(b[4:8], o.digits[3:7])
+	b[8] = '/'
+	copy(b[9:14], o.digits[7:12])
+	return string(b[:])
 }
 
-// Digits returns the 12 plain ASCII digits of o, or "" for the zero value.
+// Digits returns the 12 digits of o. The zero value is an empty string.
+//
+// It is the form of PHP's Generator::generate(false).
 func (o OGM) Digits() string {
 	if o.IsZero() {
 		return ""
@@ -289,8 +327,8 @@ func (o OGM) Digits() string {
 	return string(o.digits[:])
 }
 
-// Base returns the first 10 ASCII digits of o (without the check digits), or
-// "" for the zero value.
+// Base returns the first ten digits of o, without the check digits. The zero
+// value is an empty string.
 func (o OGM) Base() string {
 	if o.IsZero() {
 		return ""
@@ -298,20 +336,23 @@ func (o OGM) Base() string {
 	return string(o.digits[:10])
 }
 
-func (o OGM) formatDelimited(delim byte) string {
-	var buf [20]byte
-	buf[0], buf[1], buf[2] = delim, delim, delim
-	copy(buf[3:6], o.digits[0:3])
-	buf[6] = '/'
-	copy(buf[7:11], o.digits[3:7])
-	buf[11] = '/'
-	copy(buf[12:17], o.digits[7:12])
-	buf[17], buf[18], buf[19] = delim, delim, delim
-	return string(buf[:])
+func (o OGM) delimited(mark byte) string {
+	if o.IsZero() {
+		return ""
+	}
+	var b [20]byte
+	b[0], b[1], b[2] = mark, mark, mark
+	copy(b[3:6], o.digits[0:3])
+	b[6] = '/'
+	copy(b[7:11], o.digits[3:7])
+	b[11] = '/'
+	copy(b[12:17], o.digits[7:12])
+	b[17], b[18], b[19] = mark, mark, mark
+	return string(b[:])
 }
 
-// AppendText implements encoding.TextAppender, appending the +++XXX/XXXX/XXXXX+++
-// representation (or nothing for the zero value).
+// AppendText implements encoding.TextAppender. It appends the String form, and
+// nothing for the zero value.
 func (o OGM) AppendText(b []byte) ([]byte, error) {
 	if o.IsZero() {
 		return b, nil
@@ -322,31 +363,27 @@ func (o OGM) AppendText(b []byte) ([]byte, error) {
 	b = append(b, o.digits[3:7]...)
 	b = append(b, '/')
 	b = append(b, o.digits[7:12]...)
-	b = append(b, '+', '+', '+')
-	return b, nil
+	return append(b, '+', '+', '+'), nil
 }
 
-// MarshalText implements encoding.TextMarshaler, encoding o as
-// +++XXX/XXXX/XXXXX+++ (or an empty byte slice for the zero value).
+// MarshalText implements encoding.TextMarshaler with the String form,
+// +++XXX/XXXX/XXXXX+++, or an empty text for the zero value. JSON and form data
+// therefore carry the same text.
 //
-// When placing an OGM in URL query parameters or application/x-www-form-urlencoded
-// bodies, percent-encode '+' signs or use Digits().
+// In a URL query or an application/x-www-form-urlencoded body, send each + as
+// %2B, or send Digits instead: a bare + there is read as a space.
 func (o OGM) MarshalText() ([]byte, error) {
-	if o.IsZero() {
-		return []byte{}, nil
-	}
 	return o.AppendText(make([]byte, 0, 20))
 }
 
-// UnmarshalText implements encoding.TextUnmarshaler. An empty byte slice sets
-// *o to the zero value; any non-empty input is parsed leniently via Parse.
-// On error, *o is left unchanged.
+// UnmarshalText implements encoding.TextUnmarshaler. Empty text gives the zero
+// value. Anything else is read by Parse. On an error, o is left as it was.
 func (o *OGM) UnmarshalText(text []byte) error {
 	if len(text) == 0 {
 		*o = OGM{}
 		return nil
 	}
-	parsed, err := Parse(string(text))
+	parsed, err := parse(text)
 	if err != nil {
 		return err
 	}
@@ -354,9 +391,8 @@ func (o *OGM) UnmarshalText(text []byte) error {
 	return nil
 }
 
-// Value implements database/sql/driver.Valuer. A non-zero OGM is stored as its
-// canonical 12-digit string (fitting a CHAR(12) column); the zero value is
-// stored as SQL NULL.
+// Value implements database/sql/driver.Valuer with the 12 digits, which fit a
+// CHAR(12) column. The zero value is NULL.
 func (o OGM) Value() (driver.Value, error) {
 	if o.IsZero() {
 		return nil, nil
@@ -364,10 +400,10 @@ func (o OGM) Value() (driver.Value, error) {
 	return o.Digits(), nil
 }
 
-// Scan implements database/sql.Scanner. SQL NULL (nil) sets *o to the zero
-// value. Non-empty string or []byte values are parsed via Parse. Empty strings,
-// empty byte slices (including typed []byte(nil)), and unsupported types return
-// an error and leave *o unchanged.
+// Scan implements database/sql.Scanner. NULL gives the zero value. Text is read
+// by Parse. An empty string or byte slice, and a value of any other type, give
+// an error and leave o as it was, so that an empty column is never stored as
+// NULL after a read and a write.
 func (o *OGM) Scan(src any) error {
 	switch v := src.(type) {
 	case nil:
@@ -377,7 +413,7 @@ func (o *OGM) Scan(src any) error {
 		if v == "" {
 			return ErrSyntax
 		}
-		parsed, err := Parse(v)
+		parsed, err := parse(v)
 		if err != nil {
 			return err
 		}
@@ -387,7 +423,7 @@ func (o *OGM) Scan(src any) error {
 		if len(v) == 0 {
 			return ErrSyntax
 		}
-		parsed, err := Parse(string(v))
+		parsed, err := parse(v)
 		if err != nil {
 			return err
 		}
@@ -398,46 +434,20 @@ func (o *OGM) Scan(src any) error {
 	}
 }
 
-func validateDigits(raw [12]byte) (OGM, error) {
-	for i := range 12 {
-		if !isASCIIDigit(raw[i]) {
-			return OGM{}, ErrSyntax
-		}
-	}
-	c0, c1 := computeCheckDigits(raw[:10])
-	if raw[10] != c0 || raw[11] != c1 {
-		return OGM{}, ErrChecksum
-	}
-	return OGM{digits: raw}, nil
+func isDigit(b byte) bool {
+	return '0' <= b && b <= '9'
 }
 
-func computeCheckDigits(base []byte) (byte, byte) {
-	var n uint64
-	for i := range 10 {
-		n = n*10 + uint64(base[i]-'0')
-	}
-	rem := n % 97
-	if rem == 0 {
-		rem = 97
-	}
-	return byte('0' + rem/10), byte('0' + rem%10)
-}
-
-func isASCIIDigit(b byte) bool {
-	return b >= '0' && b <= '9'
-}
-
-func isASCIIWhitespace(b byte) bool {
+func isWhitespace(b byte) bool {
 	return b == ' ' || b == '\t' || b == '\n' || b == '\f' || b == '\r'
 }
 
-func trimASCIIWhitespace(s string) string {
-	start := 0
-	for start < len(s) && isASCIIWhitespace(s[start]) {
+func trimWhitespace[T text](s T) T {
+	start, end := 0, len(s)
+	for start < end && isWhitespace(s[start]) {
 		start++
 	}
-	end := len(s)
-	for end > start && isASCIIWhitespace(s[end-1]) {
+	for end > start && isWhitespace(s[end-1]) {
 		end--
 	}
 	return s[start:end]
