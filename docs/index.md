@@ -1,8 +1,8 @@
 # laravel-go-ogm
 
-Generate, validate and format Belgian structured payment references (OGM/VCS) in Go and Laravel for Go, porting [ruudvdd/ogm](https://github.com/ruudvdd/ogm) 0.2.0.
+Generate, validate and format Belgian structured payment references (OGM/VCS) in Go and Laravel for Go.
 
-A reference such as `+++090/9337/55493+++` is 12 digits: a base of ten digits and two check digits. The
+A port of [ruudvdd/ogm](https://github.com/ruudvdd/ogm) 0.2.0: a reference such as `+++090/9337/55493+++` is 12 digits (a base of ten digits and two check digits). The
 `ogm` package parses, generates, formats and stores references using the standard library only. The
 `ogmrule` package adds validation rules for Laravel for Go.
 

@@ -6,6 +6,13 @@ different answer.
 ```php
 $generator = new \Ruudvdd\OGM\Generator();
 $validator = new \Ruudvdd\OGM\Validator();
+$ref = $generator->generate(true, '0909337554');
+$ok = $validator->isValid($ref);
+```
+
+```go
+ref, err := ogm.FromBase("0909337554")
+ok := ogm.ValidStructured(ref.String())
 ```
 
 PHP passes references around as strings. Go has a value type, `ogm.OGM`, that holds a valid reference,
@@ -66,3 +73,10 @@ An integer prefix in PHP becomes a string in Go. Write it with the leading zeros
 `ogm.GenerateWithPrefix` and the `Valid` functions from your own command.
 
 The shared test cases and PHP's answers are in [`testdata/conformance`](../testdata/conformance).
+
+## Next steps
+
+- [Getting started](getting-started.md) — install the module, create and parse references, and store them in SQL or JSON.
+- [Validation in Laravel for Go](validation.md) — `ogmrule.Any`, `Structured`, and `Digits` form rules.
+- [Cookbook](cookbook.md) — compiled recipes for invoice generation and bank statement matching.
+- [Troubleshooting](troubleshooting.md) — error sentinels, mod-97 rules, and whitespace handling.
