@@ -125,7 +125,7 @@ validation rules. The [guide](docs/index.md) covers
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-34 tests · 55 PHP fixtures (counted by `kit readme`)
+37 tests · 55 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
 ## Contributing

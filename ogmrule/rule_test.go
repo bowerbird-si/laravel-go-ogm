@@ -183,6 +183,17 @@ func newTestApp(t *testing.T) *laraveltest.Client {
 					return stringFilterResponse(r, &notAReference)
 				})
 				route.Get("/sometimes-typed-filter", sometimesTypedFilterResponse)
+				route.Get("/required-typed-filter", func(r *web.Request) *web.Response {
+					form := requiredTypedFilter{Reference: ogm.MustParse("090933755493"), Page: 1}
+					if err := r.QueryInto(&form); err != nil {
+						return web.Fail(err)
+					}
+					return web.Text(fmt.Sprintf("%s %d", form.Reference.Digits(), form.Page))
+				})
+				route.Get("/nested-typed-filter", outerTypedFilterResponse)
+				route.Get("/nested-string-filter", outerStringFilterResponse)
+				route.Get("/present-typed-filter", presentTypedFilterResponse)
+				route.Get("/present-string-filter", presentStringFilterResponse)
 				// Types the binder reads from text, with a rule chosen per mode.
 				for name, check := range modes {
 					route.Post("/reading/"+name, func(r *web.Request) *web.Response { return checkTextForm[readingText](r, check) })

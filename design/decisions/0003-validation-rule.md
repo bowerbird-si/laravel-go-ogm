@@ -29,15 +29,16 @@ PHP's package has no validation rule; this is the Laravel idiom for its two vali
 - `ogmrule.Rule` is one comparable type with three constructors: `Any` (what `Parse` reads),
   `Structured` and `Digits`. `Message` replaces the text. The rule is not implicit: a missing or
   blank field is left to `rule.Required`, like the framework's own rules. With `QueryInto`, a
-  default that is not blank is checked like a submitted value.
-- A string (or a named string type) is checked with the mode's parser. Numbers, booleans, lists and
-  maps fail. The rule never looks at other input.
+  default that is not blank is checked like a submitted value, when validation falls back to it.
+- A string (or a named string type) is checked with the mode's parser, and with nothing else.
+  Numbers, booleans, lists and maps fail.
 - A field typed `ogm.OGM` that was bound from request input fails every rule. The guard is not a
   check of where one value came from: `Any` accepts a typed value only when the request carries no
   input at all. With `QueryInto` that fails a typed default as soon as the query has one parameter,
-  and Laravel then drops every parameter and returns the starting values with a 200. So the guide
-  says to bind the reference as a string in a form and in a filter, or as an omitted
-  `validation.Sometimes[ogm.OGM]`, which skips every rule. (The fifth release audit found this.)
+  and Laravel then drops every parameter and returns the starting values with a 200, or answers 400
+  when a dropped parameter would be required. So the guide says to bind the reference as a string
+  in a form and in a filter, or as an omitted `validation.Sometimes[ogm.OGM]` that starts without
+  `Present`, which skips every rule. (The fifth release audit found this.)
 - Without request input, where the value was set in code, `Any` accepts a typed value that holds a
   reference and rejects the zero value. `Structured` and `Digits` reject a typed value there too.
   "Without request input" is `len(field.Input()) == 0`.
@@ -55,7 +56,7 @@ PHP's package has no validation rule; this is the Laravel idiom for its two vali
   limit of every non-implicit rule.)
 - `ogmrule.Structured()` and `ogmrule.Digits()` on a typed field fail every time the rule runs, and
   so does `Any` for a typed field bound from request input. That is loud on purpose: a rule that
-  silently did less than its name says is worse.
+  silently did less than its name says is worse. The guide says to bind the reference as a `string`.
 - `rule.Required` alone still passes a zero `ogm.OGM` without a request; `ogmrule.Any()` catches it.
   The gaps are reported to the framework:
   [laravel/go-framework#461](https://github.com/laravel/go-framework/issues/461) and
