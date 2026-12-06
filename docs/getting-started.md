@@ -123,8 +123,7 @@ type Invoice struct {
 {"reference":"+++090/9337/55493+++"}
 ```
 
-- `MarshalText` writes the `+++090/9337/55493+++` form; the zero value writes an empty string. The Rust
-  port of the same package writes the same JSON.
+- `MarshalText` writes the `+++090/9337/55493+++` form; the zero value writes an empty string.
 - `UnmarshalText` reads any form `Parse` reads. Empty text gives the zero value.
 
 In a URL query or an `application/x-www-form-urlencoded` body, a `+` must be sent as `%2B`, or the other

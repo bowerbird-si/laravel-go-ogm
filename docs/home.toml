@@ -1,6 +1,6 @@
 tagline = "Belgian structured payment references (OGM/VCS) for Go and Laravel for Go, ported from ruudvdd/ogm"
-lead = "The ogm package generates, parses, checks and formats references such as +++090/9337/55493+++ using the standard library only. A Laravel for Go rule checks a submitted reference in any of the four common forms, or in one exact form. Tested against fixtures the PHP package generates, and every difference from PHP is listed with its reason."
-install = "go get github.com/bowerbird-si/laravel-go-ogm@main"
+lead = "The ogm package generates, parses, checks and formats references such as `+++090/9337/55493+++` using the standard library only. A Laravel for Go rule checks a submitted reference in any of the four common forms, or in one exact form. Tested against fixtures the PHP package generates, and every difference from PHP is listed with its reason."
+install = "go get github.com/bowerbird-si/laravel-go-ogm@v0.1.0"
 
 [[feature]]
 title = "One value type"
