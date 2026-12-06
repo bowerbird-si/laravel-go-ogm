@@ -128,6 +128,12 @@ validation rules. The [guide](docs/index.md) covers
 43 tests · 55 PHP fixtures (counted by `kit readme`)
 <!-- /kit:counts -->
 
+<!-- kit:related -->
+## Related packages
+
+- [`laravel-rust-ogm`](https://github.com/bowerbird-si/laravel-rust-ogm) ([docs](https://oss.bowerbird.si/ogm/)): the Rust version of this package.
+<!-- /kit:related -->
+
 ## Contributing
 
 Bug reports, failing test cases, documentation fixes and features are welcome, including AI-assisted contributions. Run `scripts/kit ci` and describe what you checked in the pull request. See [CONTRIBUTING.md](CONTRIBUTING.md).
