@@ -95,6 +95,11 @@ func TestConformanceValidate(t *testing.T) {
 		"digits-coercion-spaces-php-bug":     {false, "Go requires 12 ASCII digits"},
 	}
 
+	// Every recorded divergence is met by a case of this run, or the record is
+	// stale: its case is gone, or PHP answers as Go does there now.
+	met := map[string]bool{}
+	defer checkStale(t, "validate", divergences, met)
+
 	if len(cases) != len(php) {
 		t.Fatalf("validate.json has %d cases and %d fixtures", len(cases), len(php))
 	}
@@ -127,6 +132,7 @@ func TestConformanceValidate(t *testing.T) {
 				t.Fatalf("case %q (%s(%q)): Go returned %v, want %v (%s)",
 					tc.ID, tc.Fn, tc.Input, got, diverged.goValid, diverged.reason)
 			}
+			met[tc.ID] = true
 			if out.Valid == diverged.goValid {
 				t.Fatalf("case %q is recorded as a divergence (%s), but PHP now returns %v too: "+
 					"remove it from parity.toml", tc.ID, diverged.reason, out.Valid)
@@ -158,6 +164,11 @@ func TestConformanceGenerate(t *testing.T) {
 	if len(cases) != len(php) {
 		t.Fatalf("generate.json has %d cases and %d fixtures", len(cases), len(php))
 	}
+
+	// As in the validate group: every pinned outcome of PHP is met by a case.
+	met := map[string]bool{}
+	defer checkStale(t, "generate", phpPrefixOutcomes, met)
+
 	for _, tc := range cases {
 		t.Run(tc.ID, func(t *testing.T) {
 			out, ok := php[tc.ID]
@@ -195,6 +206,7 @@ func TestConformanceGenerate(t *testing.T) {
 					t.Fatalf("case %q: PHP now answers %s, where the record says %s. If PHP changed, this "+
 						"row may no longer be a divergence: update parity.toml", tc.ID, phpResult(out), phpResult(want))
 				}
+				met[tc.ID] = true
 				t.Logf("differs from PHP by design: PHP %s, Go ErrInvalidPrefix", phpResult(out))
 				return
 			}
@@ -282,5 +294,18 @@ func phpResult(out phpOutput) string {
 		return "returned " + out.Value
 	default:
 		return "returned " + map[bool]string{true: "true", false: "false"}[out.Valid]
+	}
+}
+
+// checkStale fails for every record of a difference from PHP that no case of the
+// group met in this run. The record is stale then: its case is gone from the
+// fixtures, or it no longer differs there. parity.toml and the README's
+// "Differences from PHP" name the same cases, so they are looked at again.
+func checkStale[record any](t *testing.T, group string, records map[string]record, met map[string]bool) {
+	t.Helper()
+	for id := range records {
+		if !met[id] {
+			t.Errorf("%s: case %q is recorded as a difference from PHP, and no case met it as one: the record is stale", group, id)
+		}
 	}
 }

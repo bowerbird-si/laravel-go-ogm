@@ -1,5 +1,9 @@
 package ogm
 
+// Provenance: the logic of this file is translated from ruudvdd/ogm 0.2.0
+// (the OGM object, its validator and its generator,
+// https://github.com/ruudvdd/ogm), MIT licence. See NOTICE.
+
 import (
 	"crypto/rand"
 	"database/sql/driver"
