@@ -485,7 +485,7 @@ func TestSQLInterfaces(t *testing.T) {
 		t.Errorf("Scan(nil) = %q, %v, want the zero value", got, err)
 	}
 
-	for _, src := range []any{"", []byte{}, []byte(nil), "   ", "623579050506", 123456789002, int64(123456789002), true} {
+	for _, src := range []any{"", []byte{}, []byte(nil), "   ", "623579050506", 123456789, int64(123456789002), true} {
 		keep := ref
 		if err := keep.Scan(src); err == nil {
 			t.Errorf("Scan(%#v) succeeded", src)
