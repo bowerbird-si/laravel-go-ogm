@@ -43,7 +43,7 @@ and, under `errors`, each field's messages (the order of the two keys is not fix
 
 `ExampleRoute` in `ogmrule/example_test.go` sends both requests and runs in the package's tests.
 
-The rules need `go.laravel.com` v0.2.0. The `ogm` package itself does not import the framework.
+The rules need `go.laravel.com` v0.3.0. The `ogm` package itself does not import the framework.
 
 ## The three rules
 
